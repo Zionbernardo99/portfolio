@@ -261,6 +261,18 @@ export const projetos: Projeto[] = [
     tecnologias: ["React", "Vite"],
     link: "https://vagas.grupond.com.br/",
   },
+  {
+    titulo: "Bot Project DeadZone",
+    resumo: "Bot de Discord da comunidade brasileira do jogo Project DeadZone, no ar 24/7.",
+    descricao:
+      "Bot que desenvolvi do zero para o Project DeadZone Brasil, servidor oficial da comunidade brasileira desse jogo de sobrevivência zumbi para celular. A staff atende os membros por tickets com formulário e canal privado, os jogadores criam salas de voz próprias, entram nos sorteios e recebem os anúncios das atualizações do jogo, e quem joga de outros países conversa com a comunidade traduzindo qualquer mensagem com uma reação de bandeira. São 9 comandos em 8 módulos, com banco SQLite e migrações versionadas. Quando reinicia, o bot fecha tickets órfãos, apaga salas vazias e encerra sorteios vencidos sozinho, e roda 24/7 com cerca de 35 MB de RAM numa hospedagem gratuita.",
+    // Capa provisória, feita só com texto: trocar pelos prints do bot no Discord.
+    capa: "/projetos/bot-deadzone/capa-provisoria.webp",
+    imagens: ["/projetos/bot-deadzone/visao-geral.webp"],
+    categoria: "Bot",
+    tecnologias: ["Node.js 22", "JavaScript", "discord.js v14", "SQLite", "Google Tradutor", "Discloud"],
+    ano: "2026",
+  },
 ];
 
 // ─── Linguagens e ferramentas ─────────────────────────────────────────────
@@ -277,8 +289,8 @@ export const linguagens: Habilidade[] = [
   { nome: "JavaScript", icone: "javascript", uso: "dia-a-dia", detalhe: "Sites e painel da Nex" },
   { nome: "HTML", icone: "html5", uso: "dia-a-dia", detalhe: "Sites da Nex e do Grupo ND" },
   { nome: "CSS", icone: "css", uso: "dia-a-dia", detalhe: "Tailwind no Lifelyst, CSS puro na Nex" },
-  { nome: "Node.js", icone: "nodedotjs", uso: "projeto", detalhe: "APIs e scripts do Lifelyst" },
-  { nome: "SQL · PostgreSQL", icone: "postgresql", uso: "projeto", detalhe: "PostgreSQL com Prisma no Lifelyst" },
+  { nome: "Node.js", icone: "nodedotjs", uso: "projeto", detalhe: "APIs do Lifelyst e o bot do Discord" },
+  { nome: "SQL · PostgreSQL", icone: "postgresql", uso: "projeto", detalhe: "PostgreSQL no Lifelyst, SQLite no bot do Discord" },
   { nome: "Python", icone: "python", uso: "estudando", detalhe: "Scripts da Nex" },
 ];
 
@@ -292,6 +304,8 @@ export const ferramentas = [
   { nome: "Vercel", icone: "vercel" },
   { nome: "Cloudflare", icone: "cloudflare" },
   { nome: "Vite", icone: "vite" },
+  { nome: "discord.js", icone: "discorddotjs" },
+  { nome: "SQLite", icone: "sqlite" },
   { nome: "Google Play", icone: "googleplay" },
   { nome: "Mercado Pago", icone: "mercadopago" },
   { nome: "Claude Code", icone: "claude" },
