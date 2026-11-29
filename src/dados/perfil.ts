@@ -167,7 +167,7 @@ export const experiencias: Experiencia[] = [
     fim: "",
     local: "Florianópolis, SC",
     descricao: "Analista de Infraestrutura no maior grupo de comunicação de Santa Catarina.",
-    conquistas: ["Desenvolvi o portal de carreiras do grupo (vagas.grupond.com.br)"],
+    conquistas: ["Desenvolvi o portal de vagas do grupo (vagas.grupond.com.br)"],
     tecnologias: ["React", "Vite"],
   },
   {
@@ -243,10 +243,10 @@ export const projetos: Projeto[] = [
     link: "https://nexsolucoesdigitais.com.br/",
   },
   {
-    titulo: "Carreiras Grupo ND",
+    titulo: "Vagas Grupo ND",
     resumo: "Portal de vagas que desenvolvi para o maior grupo de comunicação de Santa Catarina.",
     descricao:
-      "Portal de carreiras das 11 marcas do Grupo ND, como NDTV e ND+. O candidato filtra as vagas por área, cidade e modelo de trabalho, se candidata e acompanha cada etapa pelo portal, entra no banco de talentos e pode receber as vagas novas por email. O portal também mostra os benefícios e os valores do grupo e tem uma página para cada marca, com as vagas abertas em cada uma.",
+      "Portal de vagas das 11 marcas do Grupo ND, como NDTV e ND+. O candidato filtra as vagas por área, cidade e modelo de trabalho, se candidata e acompanha cada etapa pelo portal, entra no banco de talentos e pode receber as vagas novas por email. O portal também mostra os benefícios e os valores do grupo e tem uma página para cada marca, com as vagas abertas em cada uma.",
     capa: "/projetos/grupo-nd/capa-v3.webp",
     imagens: [
       "/projetos/grupo-nd/inicio-v3.webp",
