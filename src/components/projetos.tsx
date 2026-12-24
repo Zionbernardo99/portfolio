@@ -139,7 +139,7 @@ function CartaoProjeto({ projeto, indice, abrir }: { projeto: Projeto; indice: n
 
         <div className="relative flex flex-1 flex-col p-6 pt-2">
           <p className="font-mono text-xs text-ciano">
-            {[projeto.categoria, projeto.ano].filter(Boolean).join(" · ")}
+            {[projeto.categoria, projeto.ano, projeto.status].filter(Boolean).join(" · ")}
           </p>
           <h3 className="mt-2 flex items-center justify-between gap-3 font-display text-2xl font-semibold">
             {projeto.titulo}
@@ -354,7 +354,7 @@ function Detalhes({ projeto, fechar }: { projeto: Projeto; fechar: () => void })
         {/* Texto */}
         <div className="flex flex-col p-7 md:overflow-y-auto md:p-9">
           <p className="font-mono text-xs text-ciano">
-            {[projeto.categoria, projeto.ano].filter(Boolean).join(" · ")}
+            {[projeto.categoria, projeto.ano, projeto.status].filter(Boolean).join(" · ")}
           </p>
           <h3 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">{projeto.titulo}</h3>
           <p className="mt-2 text-lg text-texto/85">{projeto.resumo}</p>

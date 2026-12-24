@@ -145,6 +145,7 @@ export default function Curriculo() {
                 )}
                 <span className="text-zinc-400">: </span>
                 {p.resumo}
+                {p.status && <span className="text-zinc-500"> ({p.status.toLowerCase()})</span>}
               </li>
             ))}
           </ul>
