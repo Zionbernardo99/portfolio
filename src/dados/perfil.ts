@@ -323,36 +323,6 @@ export const projetos: Projeto[] = [
     tecnologias: ["Node.js 22", "JavaScript", "discord.js v14", "SQLite", "Google Tradutor", "Discloud"],
     ano: "2026",
   },
-  {
-    titulo: "Legado",
-    resumo: "App privado para a família guardar histórias, receitas e a árvore genealógica.",
-    descricao:
-      "Aplicativo que estou construindo para a minha família guardar a própria história. Cada pessoa entra por convite, cadastra os parentes numa árvore genealógica com zoom, busca e ramos que abrem e fecham, e registra relatos e receitas com fotos, documentos e gravações de voz, que viram texto por transcrição e passam por revisão antes de publicar. Tudo é privado por padrão: quem escreve escolhe quem lê. As memórias aparecem num mural e numa linha do tempo por ano. O código é um monorepo com a interface em React, a API em Fastify, um worker para a fila de transcrição e o banco em PostgreSQL.",
-    imagens: ["/projetos/legado/capa.webp"],
-    categoria: "Web",
-    tecnologias: ["React", "TypeScript", "Material UI", "Fastify", "PostgreSQL", "Drizzle", "OpenAI"],
-    ano: "2026",
-    status: "Em desenvolvimento",
-  },
-  {
-    titulo: "Nina Memories",
-    resumo: "Loja online de ímãs de fotos personalizados, com painel de produção.",
-    descricao:
-      "Loja da Nina Memories, que transforma fotos do celular em ímãs de 6,3 × 6,3 cm. O cliente escolhe o pacote, tira ou escolhe as fotos, ajusta o recorte quadrado com o dedo, preenche o endereço pelo CEP e paga com Pix ou cartão pelo Mercado Pago. No painel de produção, cada pedido segue uma esteira do pagamento à entrega, e o sistema monta a folha A4 de impressão em 300 dpi no molde do ímã, cota e compra o frete pelo Melhor Envio e pode melhorar a foto com IA, que só vai para a impressão depois de aprovada. O servidor é em Node.js puro, sem nenhuma dependência.",
-    capa: "/projetos/nina/capa.webp",
-    imagens: [
-      "/projetos/nina/inicio.webp",
-      "/projetos/nina/loja.webp",
-      "/projetos/nina/passos.webp",
-      "/projetos/nina/momentos.webp",
-      "/projetos/nina/eventos.webp",
-      "/projetos/nina/pacotes.webp",
-    ],
-    categoria: "Web",
-    tecnologias: ["Node.js", "JavaScript", "Mercado Pago", "Melhor Envio", "OpenAI"],
-    ano: "2026",
-    status: "Em desenvolvimento",
-  },
 ];
 
 // ─── Linguagens e ferramentas ─────────────────────────────────────────────
@@ -369,7 +339,7 @@ export const linguagens: Habilidade[] = [
   { nome: "JavaScript", icone: "javascript", uso: "dia-a-dia", detalhe: "Sites da Nex, da Garage405 e da ADON07" },
   { nome: "HTML", icone: "html5", uso: "dia-a-dia", detalhe: "Sites da Nex e do Grupo ND" },
   { nome: "CSS", icone: "css", uso: "dia-a-dia", detalhe: "Tailwind no Lifelyst, CSS puro na Nex" },
-  { nome: "Node.js", icone: "nodedotjs", uso: "projeto", detalhe: "APIs do Lifelyst, o bot do Discord e a loja da Nina" },
+  { nome: "Node.js", icone: "nodedotjs", uso: "projeto", detalhe: "APIs do Lifelyst e o bot do Discord" },
   { nome: "SQL · PostgreSQL", icone: "postgresql", uso: "projeto", detalhe: "PostgreSQL no Lifelyst e no Supabase, SQLite no bot" },
   { nome: "Python", icone: "python", uso: "estudando", detalhe: "Scripts da Nex" },
 ];
@@ -387,7 +357,6 @@ export const ferramentas = [
   { nome: "discord.js", icone: "discorddotjs" },
   { nome: "SQLite", icone: "sqlite" },
   { nome: "Supabase", icone: "supabase" },
-  { nome: "Fastify", icone: "fastify" },
   { nome: "Netlify", icone: "netlify" },
   { nome: "Google Play", icone: "googleplay" },
   { nome: "Mercado Pago", icone: "mercadopago" },
