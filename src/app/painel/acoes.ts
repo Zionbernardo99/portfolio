@@ -1,0 +1,264 @@
+"use server";
+
+import { revalidatePath, revalidateTag } from "next/cache";
+import { redirect } from "next/navigation";
+import { ZodError } from "zod";
+import * as dados from "@/painel/dados";
+import { exigirDono } from "@/painel/sessao";
+import { revogarToken } from "@/painel/oauth";
+
+export type Estado = { erro?: string; ok?: string } | null;
+
+const txt = (f: FormData, k: string) => {
+  const v = f.get(k);
+  return typeof v === "string" ? v : undefined;
+};
+const linhas = (f: FormData, k: string) =>
+  (txt(f, k) ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+const virgulas = (f: FormData, k: string) =>
+  (txt(f, k) ?? "")
+    .split(",")
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+function mensagem(e: unknown) {
+  if (e instanceof ZodError) return e.issues.map((i) => i.message).join(". ");
+  if (e instanceof Error) return e.message;
+  return "Não deu certo. Tente de novo.";
+}
+
+function atualizarTelas(portfolio = false) {
+  revalidatePath("/painel", "layout");
+  if (portfolio) {
+    revalidateTag("portfolio", { expire: 0 });
+    revalidatePath("/");
+    revalidatePath("/curriculo");
+  }
+}
+
+// ─── Projetos ──────────────────────────────────────────────────────────────
+
+function lerProjeto(f: FormData): dados.EntradaProjeto {
+  const links = linhas(f, "links").map((l) => {
+    const [rotulo, ...resto] = l.split("|");
+    const url = resto.join("|").trim();
+    return url ? { rotulo: rotulo.trim(), url } : { rotulo: "Link", url: rotulo.trim() };
+  });
+  return {
+    nome: txt(f, "nome") ?? "",
+    slug: txt(f, "slug") || undefined,
+    resumo: txt(f, "resumo"),
+    descricao: txt(f, "descricao"),
+    funcionalidades: f.has("funcionalidades") ? linhas(f, "funcionalidades") : undefined,
+    situacao: txt(f, "situacao") as dados.EntradaProjeto["situacao"],
+    progresso: txt(f, "progresso") ? Number(txt(f, "progresso")) : undefined,
+    proximo_passo: txt(f, "proximo_passo"),
+    tipo: txt(f, "tipo") as dados.EntradaProjeto["tipo"],
+    cliente: txt(f, "cliente"),
+    logo: txt(f, "logo"),
+    site_url: txt(f, "site_url"),
+    links: f.has("links") ? links : undefined,
+    tecnologias: f.has("tecnologias") ? virgulas(f, "tecnologias") : undefined,
+    categoria: txt(f, "categoria"),
+    ano: txt(f, "ano"),
+  };
+}
+
+export async function criarProjeto(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  let slug: string;
+  try {
+    const p = await dados.criarProjeto(lerProjeto(f), "zion");
+    const repo = txt(f, "repo");
+    if (repo) await dados.vincular(p.slug, "github", repo, repo.split("/")[1] ?? repo);
+    slug = p.slug;
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  redirect(`/painel/projetos/${slug}`);
+}
+
+export async function salvarProjeto(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  const slug = txt(f, "_projeto") ?? "";
+  let novo: string;
+  try {
+    const entrada = lerProjeto(f);
+    const p = await dados.atualizarProjeto(slug, entrada);
+    novo = p.slug;
+    atualizarTelas(p.portfolio);
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  if (novo !== slug) redirect(`/painel/projetos/${novo}`);
+  return { ok: "Salvo." };
+}
+
+export async function salvarPortfolio(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  const slug = txt(f, "_projeto") ?? "";
+  try {
+    await dados.atualizarProjeto(slug, {
+      portfolio: f.get("portfolio") === "on",
+      destaque: f.get("destaque") === "on",
+      portfolio_ordem: Number(txt(f, "portfolio_ordem") || 100),
+      capa: txt(f, "capa") ?? "",
+      imagens: linhas(f, "imagens"),
+    });
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas(true);
+  return { ok: "Portfólio atualizado." };
+}
+
+export async function excluirProjeto(f: FormData) {
+  await exigirDono();
+  const p = await dados.excluirProjeto(txt(f, "_projeto") ?? "");
+  atualizarTelas(p.portfolio);
+  redirect("/painel/projetos");
+}
+
+// ─── Tarefas ───────────────────────────────────────────────────────────────
+
+export async function criarTarefa(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dados.criarTarefa(
+      txt(f, "_projeto") || txt(f, "projeto") || null,
+      { titulo: txt(f, "titulo") ?? "", detalhe: txt(f, "detalhe"), prioridade: txt(f, "prioridade") as "normal", prazo: txt(f, "prazo") || null },
+      "zion",
+    );
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Tarefa criada." };
+}
+
+export async function mudarTarefa(f: FormData) {
+  await exigirDono();
+  const situacao = txt(f, "situacao") as dados.Tarefa["situacao"];
+  await dados.atualizarTarefa(txt(f, "_tarefa") ?? "", { situacao }, "zion");
+  atualizarTelas();
+}
+
+export async function editarTarefa(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dados.atualizarTarefa(
+      txt(f, "_tarefa") ?? "",
+      {
+        titulo: txt(f, "titulo"),
+        detalhe: txt(f, "detalhe"),
+        prioridade: txt(f, "prioridade") as "normal",
+        prazo: txt(f, "prazo") || null,
+        situacao: txt(f, "situacao") as "a_fazer",
+      },
+      "zion",
+    );
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Salvo." };
+}
+
+export async function excluirTarefa(f: FormData) {
+  await exigirDono();
+  await dados.excluirTarefa(txt(f, "_tarefa") ?? "");
+  atualizarTelas();
+}
+
+// ─── Ideias ────────────────────────────────────────────────────────────────
+
+export async function criarIdeia(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dados.criarIdeia({ titulo: txt(f, "titulo") ?? "", detalhe: txt(f, "detalhe") }, "zion");
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Ideia anotada." };
+}
+
+export async function mudarIdeia(f: FormData) {
+  await exigirDono();
+  await dados.atualizarIdeia(txt(f, "_ideia") ?? "", { situacao: txt(f, "situacao") as "nova" });
+  atualizarTelas();
+}
+
+export async function ideiaParaProjeto(f: FormData) {
+  await exigirDono();
+  const p = await dados.ideiaParaProjeto(txt(f, "_ideia") ?? "", "zion");
+  atualizarTelas();
+  redirect(`/painel/projetos/${p.slug}`);
+}
+
+export async function excluirIdeia(f: FormData) {
+  await exigirDono();
+  await dados.excluirIdeia(txt(f, "_ideia") ?? "");
+  atualizarTelas();
+}
+
+// ─── Vínculos ──────────────────────────────────────────────────────────────
+
+export async function vincular(f: FormData) {
+  await exigirDono();
+  const projeto = txt(f, "projeto");
+  if (!projeto) return;
+  await dados.vincular(projeto, txt(f, "provedor") as dados.Provedor, txt(f, "recurso") ?? "", txt(f, "nome") ?? "");
+  atualizarTelas();
+}
+
+export async function desvincular(f: FormData) {
+  await exigirDono();
+  await dados.desvincular(txt(f, "provedor") as dados.Provedor, txt(f, "recurso") ?? "");
+  atualizarTelas();
+}
+
+/** Cria o projeto a partir de um repositório do GitHub e já deixa ligado. */
+export async function projetoDoRepo(f: FormData) {
+  await exigirDono();
+  const repo = txt(f, "repo") ?? "";
+  const nome = txt(f, "nome") || repo.split("/")[1] || repo;
+  const p = await dados.criarProjeto(
+    { nome: nome.slice(0, 80), resumo: (txt(f, "descricao") ?? "").slice(0, 300), site_url: txt(f, "site") ?? "" },
+    "zion",
+  );
+  await dados.vincular(p.slug, "github", repo, repo.split("/")[1] ?? repo);
+  atualizarTelas();
+  redirect(`/painel/projetos/${p.slug}`);
+}
+
+export async function atualizarServicos() {
+  await exigirDono();
+  revalidateTag("infra", { expire: 0 });
+  revalidatePath("/painel", "layout");
+}
+
+// ─── Resumos ───────────────────────────────────────────────────────────────
+
+export async function salvarResumo(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dados.salvarResumo(txt(f, "texto") ?? "", txt(f, "semana") || null, "zion");
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Resumo salvo." };
+}
+
+// ─── Conector ──────────────────────────────────────────────────────────────
+
+export async function desconectar(f: FormData) {
+  await exigirDono();
+  await revogarToken(txt(f, "_token") ?? "");
+  revalidatePath("/painel/conector");
+}

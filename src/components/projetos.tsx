@@ -4,7 +4,7 @@ import { ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Images, X } from
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring } from "motion/react";
 import Image from "next/image";
 import { useCallback, useEffect, useState } from "react";
-import { projetos, type Projeto } from "@/dados/perfil";
+import type { Projeto } from "@/dados/perfil";
 import { IconeSocial } from "./icone-social";
 import { Etiqueta, Revelar, Secao } from "./ui";
 
@@ -14,7 +14,7 @@ const capas = [
   "from-rosa/45 via-orange-400/20 to-violeta/30",
 ];
 
-export function Projetos() {
+export function Projetos({ projetos }: { projetos: Projeto[] }) {
   const categorias = ["Todos", ...new Set(projetos.map((p) => p.categoria))];
   const [filtro, setFiltro] = useState("Todos");
   const [aberto, setAberto] = useState<Projeto | null>(null);
@@ -248,7 +248,7 @@ function Detalhes({ projeto, fechar }: { projeto: Projeto; fechar: () => void })
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 40, scale: 0.97 }}
         transition={{ type: "spring", stiffness: 260, damping: 28 }}
-        className={`relative grid max-h-[92svh] w-full overflow-y-auto rounded-t-3xl border border-borda bg-superficie shadow-2xl transition-[max-width] duration-300 sm:rounded-3xl md:overflow-hidden ${
+        className={`relative grid max-h-[92svh] w-full grid-cols-[minmax(0,1fr)] overflow-y-auto md:grid-rows-[minmax(0,1fr)] rounded-t-3xl border border-borda bg-superficie shadow-2xl transition-[max-width] duration-300 sm:rounded-3xl md:overflow-hidden ${
           deitada ? "max-w-6xl md:grid-cols-[1.7fr_1fr]" : "max-w-5xl md:grid-cols-[1.1fr_1fr]"
         }`}
       >
@@ -352,13 +352,27 @@ function Detalhes({ projeto, fechar }: { projeto: Projeto; fechar: () => void })
         </div>
 
         {/* Texto */}
-        <div className="flex flex-col p-7 md:overflow-y-auto md:p-9">
+        <div className="flex min-h-0 min-w-0 flex-col p-7 md:overflow-y-auto md:p-9">
           <p className="font-mono text-xs text-ciano">
             {[projeto.categoria, projeto.ano, projeto.status].filter(Boolean).join(" · ")}
           </p>
           <h3 className="mt-2 font-display text-3xl font-bold tracking-tight md:text-4xl">{projeto.titulo}</h3>
           <p className="mt-2 text-lg text-texto/85">{projeto.resumo}</p>
           <p className="mt-5 leading-relaxed text-suave">{projeto.descricao}</p>
+
+          {projeto.funcionalidades && projeto.funcionalidades.length > 0 && (
+            <>
+              <p className="mt-7 mb-3 font-mono text-xs tracking-widest text-apagado uppercase">O que faz</p>
+              <ul className="space-y-2 text-[0.95rem] leading-relaxed text-suave">
+                {projeto.funcionalidades.map((f) => (
+                  <li key={f} className="flex gap-3">
+                    <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-gradient-to-r from-violeta to-ciano" aria-hidden />
+                    <span>{f}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
 
           {projeto.tecnologias.length > 0 && (
             <>

@@ -51,6 +51,8 @@ export type Projeto = {
   destaque?: boolean;
   /** Opcional: "Em desenvolvimento" para o que ainda não está no ar. */
   status?: string;
+  /** Opcional: lista do que o projeto faz, aparece no detalhe. */
+  funcionalidades?: string[];
 };
 
 export type Uso = "dia-a-dia" | "projeto" | "estudando";
@@ -535,12 +537,17 @@ export const idiomas: Idioma[] = [
 
 // ─── Números da seção "Sobre" ─────────────────────────────────────────────
 
-/** Os que saem das listas acima se atualizam sozinhos. */
-const noAr = projetos.filter((p) => !p.status).length;
+/**
+ * Os que saem das listas acima se atualizam sozinhos. A página passa o total de
+ * projetos no ar que vem do painel; sem o painel, vale a lista deste arquivo.
+ */
+export function montarNumeros(noAr: number) {
+  return [
+    { valor: 2, sufixo: "", rotulo: "anos programando" },
+    { valor: noAr, sufixo: "", rotulo: noAr === 1 ? "projeto no ar" : "projetos no ar" },
+    { valor: cursos.length, sufixo: "", rotulo: cursos.length === 1 ? "curso concluído" : "cursos concluídos" },
+    { valor: linguagens.length + ferramentas.length, sufixo: "", rotulo: "tecnologias" },
+  ];
+}
 
-export const numeros = [
-  { valor: 2, sufixo: "", rotulo: "anos programando" },
-  { valor: noAr, sufixo: "", rotulo: noAr === 1 ? "projeto no ar" : "projetos no ar" },
-  { valor: cursos.length, sufixo: "", rotulo: cursos.length === 1 ? "curso concluído" : "cursos concluídos" },
-  { valor: linguagens.length + ferramentas.length, sufixo: "", rotulo: "tecnologias" },
-];
+export const numeros = montarNumeros(projetos.filter((p) => !p.status).length);

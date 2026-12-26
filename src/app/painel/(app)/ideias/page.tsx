@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { Rocket, Trash2 } from "lucide-react";
+import { criarIdeia, excluirIdeia, ideiaParaProjeto, mudarIdeia } from "@/app/painel/acoes";
+import { Confirmar, Enviar, FormAcao, SelectAuto } from "@/components/painel/cliente";
+import { botao, botaoPequeno, Cartao, campo, campoBase, quando, Titulo, Vazio } from "@/components/painel/ui";
+import { listarIdeias, rotulos, SITUACOES_IDEIA } from "@/painel/dados";
+
+export const dynamic = "force-dynamic";
+
+export default async function Ideias() {
+  const ideias = await listarIdeias();
+  const abertas = ideias.filter((i) => i.situacao === "nova" || i.situacao === "pensando");
+  const outras = ideias.filter((i) => !abertas.includes(i));
+
+  const Item = ({ i }: { i: (typeof ideias)[number] }) => (
+    <li className="flex flex-wrap items-start gap-3 rounded-xl border border-borda bg-white/[0.02] p-4">
+      <div className="min-w-0 flex-1">
+        <p className="text-texto">
+          <span className="mr-1.5 font-mono text-xs text-apagado">#{i.numero}</span>
+          {i.titulo}
+        </p>
+        {i.detalhe && <p className="mt-1 whitespace-pre-line text-sm text-suave">{i.detalhe}</p>}
+        <p className="mt-2 text-[11px] text-apagado">
+          Anotada por <span className={i.criada_por === "claude" ? "text-orange-300/90" : "text-violet-300/90"}>{rotulos.autor[i.criada_por]}</span> ·{" "}
+          {quando(i.criado_em)}
+          {i.projeto_slug && (
+            <>
+              {" · virou "}
+              <Link href={`/painel/projetos/${i.projeto_slug}`} className="text-violet-300 hover:underline">
+                {i.projeto_nome}
+              </Link>
+            </>
+          )}
+        </p>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <form action={mudarIdeia}>
+          <input type="hidden" name="_ideia" value={i.id} />
+          <SelectAuto name="situacao" defaultValue={i.situacao} className={`${campoBase} py-1 text-xs`} aria-label="Situação da ideia">
+            {SITUACOES_IDEIA.map((s) => (
+              <option key={s} value={s}>
+                {rotulos.ideia[s]}
+              </option>
+            ))}
+          </SelectAuto>
+        </form>
+        {!i.projeto_id && (
+          <form action={ideiaParaProjeto}>
+            <input type="hidden" name="_ideia" value={i.id} />
+            <Confirmar pergunta={`Criar um projeto a partir da ideia #${i.numero}?`} className={botaoPequeno}>
+              <Rocket className="size-3" /> Virar projeto
+            </Confirmar>
+          </form>
+        )}
+        <form action={excluirIdeia}>
+          <input type="hidden" name="_ideia" value={i.id} />
+          <Confirmar pergunta={`Excluir a ideia #${i.numero}?`} className={botaoPequeno}>
+            <Trash2 className="size-3" />
+            <span className="sr-only">Excluir</span>
+          </Confirmar>
+        </form>
+      </div>
+    </li>
+  );
+
+  return (
+    <>
+      <Titulo sub="Anote aqui ou fale para o Claude: “anota essa ideia no painel”.">Caixa de ideias</Titulo>
+
+      <Cartao className="mb-6">
+        <FormAcao acao={criarIdeia} limparAoSalvar className="grid gap-2">
+          <input name="titulo" placeholder="Qual é a ideia?" required maxLength={200} className={campo} aria-label="Ideia" />
+          <textarea name="detalhe" placeholder="Detalhes (opcional)" maxLength={4000} rows={2} className={campo} aria-label="Detalhes" />
+          <div>
+            <Enviar className={botao} pendente="Anotando…">
+              Anotar
+            </Enviar>
+          </div>
+        </FormAcao>
+      </Cartao>
+
+      {abertas.length ? (
+        <ul className="space-y-3">
+          {abertas.map((i) => (
+            <Item key={i.id} i={i} />
+          ))}
+        </ul>
+      ) : (
+        <Vazio>A caixa está vazia.</Vazio>
+      )}
+
+      {outras.length > 0 && (
+        <details className="mt-8">
+          <summary className="cursor-pointer text-sm text-suave hover:text-texto">Viraram projeto ou descartadas ({outras.length})</summary>
+          <ul className="mt-3 space-y-3">
+            {outras.map((i) => (
+              <Item key={i.id} i={i} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
+  );
+}

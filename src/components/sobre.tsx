@@ -2,10 +2,10 @@
 
 import { animate, motion, useInView, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useRef } from "react";
-import { numeros, perfil } from "@/dados/perfil";
+import { numeros as numerosPadrao, perfil } from "@/dados/perfil";
 import { CartaoBrilho, Revelar, Secao } from "./ui";
 
-export function Sobre() {
+export function Sobre({ numeros = numerosPadrao }: { numeros?: typeof numerosPadrao }) {
   return (
     <Secao
       id="sobre"

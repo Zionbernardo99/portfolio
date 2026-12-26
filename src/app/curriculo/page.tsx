@@ -12,10 +12,10 @@ import {
   idiomas,
   linguagens,
   perfil,
-  projetos,
   rotulosUso,
   type Uso,
 } from "@/dados/perfil";
+import { obterProjetos } from "@/lib/projetos-publicos";
 
 /**
  * O currículo em uma folha A4, montado com os mesmos dados do site.
@@ -36,7 +36,10 @@ const lista = (itens: string[]) => itens.map((i) => i.replaceAll(" ", "\u00a0"))
 
 const semProtocolo = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-export default function Curriculo() {
+export const revalidate = 3600;
+
+export default async function Curriculo() {
+  const projetos = await obterProjetos();
   const linkedin = perfil.links.find((l) => l.icone === "linkedin");
   const github = perfil.links.find((l) => l.icone === "github");
   const contatos = [

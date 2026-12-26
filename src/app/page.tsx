@@ -10,19 +10,24 @@ import { Movimento } from "@/components/movimento";
 import { Navegacao } from "@/components/navegacao";
 import { Projetos } from "@/components/projetos";
 import { Sobre } from "@/components/sobre";
-import { ferramentas, linguagens } from "@/dados/perfil";
+import { ferramentas, linguagens, montarNumeros } from "@/dados/perfil";
+import { obterProjetos } from "@/lib/projetos-publicos";
 import { iconeMarca } from "@/lib/icones";
 
-export default function Pagina() {
+/** Regera de hora em hora, e na hora quando o painel muda um projeto do portfólio. */
+export const revalidate = 3600;
+
+export default async function Pagina() {
+  const projetos = await obterProjetos();
   return (
     <Movimento>
       <Fundo />
       <Navegacao />
       <main>
         <Hero />
-        <Sobre />
+        <Sobre numeros={montarNumeros(projetos.filter((p) => !p.status).length)} />
         <Experiencias />
-        <Projetos />
+        <Projetos projetos={projetos} />
         <Habilidades
           linguagens={linguagens.map((l) => ({ nome: l.nome, uso: l.uso, detalhe: l.detalhe, svg: iconeMarca(l.icone) }))}
           ferramentas={ferramentas.map((f) => ({ nome: f.nome, svg: iconeMarca(f.icone) }))}
