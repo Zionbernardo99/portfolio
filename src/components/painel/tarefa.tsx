@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Circle, CircleDot, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Circle, CircleDot, ListPlus, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { editarTarefa, excluirTarefa, mudarTarefa } from "@/app/painel/acoes";
 import { PRIORIDADES, rotulos, SITUACOES_TAREFA, type Tarefa } from "@/painel/dados";
 import { BotaoAcao, BotaoConcluir, Confirmar, Enviar, FormAcao } from "./cliente";
@@ -159,6 +159,7 @@ export function NovaTarefa({
   return (
     <JanelaForm
       titulo="Nova tarefa"
+      icone={<ListPlus className="size-5" />}
       sub={projeto ? "Entra direto neste projeto." : "Escolha o projeto ou deixe em Geral."}
       classeBotao={pequeno ? botaoSecundario : botao}
       botao={

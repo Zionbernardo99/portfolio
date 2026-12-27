@@ -22,7 +22,7 @@ export const rotulos = {
   situacao: {
     ideia: "Ideia",
     em_andamento: "Em andamento",
-    pausado: "Pausado",
+    pausado: "Parado",
     no_ar: "No ar",
     entregue: "Entregue",
     arquivado: "Arquivado",
@@ -51,6 +51,7 @@ export type Projeto = {
   tipo: (typeof TIPOS)[number];
   cliente: string;
   logo: string;
+  cores: string[];
   site_url: string;
   links: Link[];
   tecnologias: string[];
@@ -146,6 +147,10 @@ export const esquemaProjeto = z.object({
     .trim()
     .max(500)
     .refine((v) => v === "" || /^si:[a-z0-9]+$/.test(v) || /^https:\/\/\S+$/i.test(v) || /^\/[\w\-./]+$/.test(v), "Logo inválida")
+    .optional(),
+  cores: z
+    .array(z.string().trim().regex(/^#[0-9a-f]{6}$/i, "Cor no formato #rrggbb"))
+    .max(3)
     .optional(),
   site_url: url.optional(),
   links: z
@@ -270,6 +275,7 @@ export async function criarProjeto(entrada: EntradaProjeto, autor: Autor) {
       tipo: d.tipo ?? "pessoal",
       cliente: d.cliente ?? "",
       logo: d.logo ?? "",
+      cores: d.cores ?? [],
       site_url: d.site_url ?? "",
       links: s.json(d.links ?? []),
       tecnologias: d.tecnologias ?? [],

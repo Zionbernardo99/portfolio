@@ -17,7 +17,8 @@ export default async function VisaoGeral() {
     listarTarefas({ situacao: "feita", limite: 6 }),
     listarResumos(1),
   ]);
-  const ativos = projetos.filter((p) => p.situacao === "em_andamento" || p.situacao === "pausado" || p.situacao === "ideia");
+  const ativos = projetos.filter((p) => p.situacao === "em_andamento" || p.situacao === "ideia");
+  const parados = projetos.filter((p) => p.situacao === "pausado");
   const noAr = projetos.filter((p) => p.situacao === "no_ar" || p.situacao === "entregue");
   const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" }).format(new Date());
 
@@ -54,6 +55,18 @@ export default async function VisaoGeral() {
               </div>
             ) : (
               <Vazio>Nenhum projeto em andamento.</Vazio>
+            )}
+          </section>
+          <section>
+            <Subtitulo acao={<LinkTexto href="/painel/projetos?situacao=pausado">Ver parados</LinkTexto>}>Parados</Subtitulo>
+            {parados.length ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {parados.map((p) => (
+                  <CartaoProjeto key={p.id} p={p} />
+                ))}
+              </div>
+            ) : (
+              <Vazio>Nenhum projeto parado. Para parar um, clique com o botão direito no cartão dele.</Vazio>
             )}
           </section>
           <section>

@@ -1,9 +1,10 @@
 import Link from "next/link";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { criarTarefa } from "@/app/painel/acoes";
 import { LogoProjeto } from "@/components/painel/logo";
 import { LinhaTarefa, NovaTarefa } from "@/components/painel/tarefa";
 import { Abas } from "@/components/painel/abas";
-import { Cartao, hojeIso, Titulo, Vazio } from "@/components/painel/ui";
+import { hojeIso, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos, listarTarefas, type Tarefa } from "@/painel/dados";
 
 export const dynamic = "force-dynamic";
@@ -18,26 +19,32 @@ function Grupos({ tarefas, vazio }: { tarefas: Tarefa[]; vazio: string }) {
   const ordem = [...grupos.values()].sort((a, b) => (a.slug === null ? -1 : b.slug === null ? 1 : b.itens.length - a.itens.length));
   if (!ordem.length) return <Vazio>{vazio}</Vazio>;
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       {ordem.map((g) => (
-        <Cartao key={g.slug ?? "geral"}>
-          <div className="mb-2 flex items-center gap-3">
+        <details key={g.slug ?? "geral"} open className="pn-sanfona pn-grupo rounded-2xl border border-borda bg-superficie/80">
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl p-5 outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60">
             {g.slug ? <LogoProjeto logo={g.logo} nome={g.nome} tamanho={28} /> : null}
-            {g.slug ? (
-              <Link href={`/painel/projetos/${g.slug}`} className="font-display font-semibold hover:text-white">
-                {g.nome}
+            <span className="font-display font-semibold">{g.slug ? g.nome : "Gerais (sem projeto)"}</span>
+            {g.slug && (
+              <Link
+                href={`/painel/projetos/${g.slug}`}
+                className="pn-icone grid size-7 place-items-center rounded-lg text-apagado hover:bg-white/[0.07] hover:text-texto"
+                aria-label={`Abrir ${g.nome}`}
+              >
+                <ArrowUpRight className="size-3.5" />
               </Link>
-            ) : (
-              <span className="font-display font-semibold">Gerais (sem projeto)</span>
             )}
-            <span className="ml-auto font-mono text-xs text-apagado">{g.itens.length}</span>
-          </div>
-          <ul className="-mx-2">
+            <span key={g.itens.length} className="pn-numero ml-auto rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-xs text-suave">
+              {g.itens.length}
+            </span>
+            <ChevronDown aria-hidden className="pn-seta-sanfona size-4 text-suave" />
+          </summary>
+          <ul className="-mt-2 px-3 pb-3">
             {g.itens.map((t) => (
               <LinhaTarefa key={t.id} t={t} />
             ))}
           </ul>
-        </Cartao>
+        </details>
       ))}
     </div>
   );
@@ -45,7 +52,11 @@ function Grupos({ tarefas, vazio }: { tarefas: Tarefa[]; vazio: string }) {
 
 export default async function Pendencias({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const { ver } = await searchParams;
-  const [abertas, projetos] = await Promise.all([listarTarefas({ abertas: true, limite: 500 }), listarProjetos()]);
+  const [abertas, feitas, projetos] = await Promise.all([
+    listarTarefas({ abertas: true, limite: 500 }),
+    listarTarefas({ situacao: "feita", limite: 200 }),
+    listarProjetos(),
+  ]);
   const hoje = hojeIso();
   const atrasadas = abertas.filter((t) => t.prazo !== null && t.prazo < hoje);
 
@@ -61,7 +72,7 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
       <Abas
         base="/painel/pendencias"
         param="ver"
-        inicial={ver === "atrasadas" ? "atrasadas" : ""}
+        inicial={ver === "atrasadas" || ver === "concluidas" ? ver : ""}
         abas={[
           { chave: "", rotulo: "Todas abertas", conteudo: <Grupos tarefas={abertas} vazio="Nada pendente." /> },
           {
@@ -72,6 +83,15 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
               </>
             ),
             conteudo: <Grupos tarefas={atrasadas} vazio="Nada atrasado." />,
+          },
+          {
+            chave: "concluidas",
+            rotulo: (
+              <>
+                Concluídas <span className="text-suave/80">{feitas.length}</span>
+              </>
+            ),
+            conteudo: <Grupos tarefas={feitas} vazio="Nenhuma tarefa concluída ainda." />,
           },
         ]}
       />

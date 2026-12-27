@@ -1,4 +1,6 @@
+import { AlertTriangle, CheckCircle2, Lightbulb, ListPlus } from "lucide-react";
 import { salvarResumo } from "@/app/painel/acoes";
+import { Quadro } from "@/components/painel/quadros";
 import { Enviar, FormAcao } from "@/components/painel/cliente";
 import { LogoProjeto } from "@/components/painel/logo";
 import { Markdown } from "@/components/painel/markdown";
@@ -35,18 +37,19 @@ export default async function Resumos() {
         <div className="space-y-6">
           <Cartao>
             <Subtitulo>Esta semana até agora</Subtitulo>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                [semana.feitas.length, "tarefas feitas"],
-                [semana.criadas.length, "tarefas novas"],
-                [semana.atrasadas.length, "atrasadas"],
-                [semana.ideias.length, "ideias novas"],
-              ].map(([v, t]) => (
-                <div key={t} className="rounded-xl bg-white/[0.03] p-3">
-                  <p className="font-display text-2xl font-semibold">{v}</p>
-                  <p className="text-xs text-suave">{t}</p>
-                </div>
-              ))}
+            <div className="pn-quadros grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Quadro valor={semana.feitas.length} texto="tarefas feitas" href="/painel/pendencias?ver=concluidas" icone={<CheckCircle2 className="size-5" />} tom="text-emerald-300" cor="110 231 183" />
+              <Quadro valor={semana.criadas.length} texto="tarefas novas" href="/painel/pendencias" icone={<ListPlus className="size-5" />} tom="text-cyan-300" cor="103 232 249" />
+              <Quadro
+                valor={semana.atrasadas.length}
+                texto="atrasadas"
+                href="/painel/pendencias?ver=atrasadas"
+                icone={<AlertTriangle className="size-5" />}
+                tom={semana.atrasadas.length ? "text-rose-300" : "text-zinc-400"}
+                cor={semana.atrasadas.length ? "253 164 175" : "161 161 170"}
+                alerta={semana.atrasadas.length > 0}
+              />
+              <Quadro valor={semana.ideias.length} texto="ideias novas" href="/painel/ideias" icone={<Lightbulb className="size-5" />} tom="text-amber-300" cor="252 211 77" />
             </div>
             {semana.feitas.length > 0 && (
               <>

@@ -430,3 +430,108 @@ export function Chave({ name, defaultChecked, children }: { name: string; defaul
     </label>
   );
 }
+
+// ─── Cores da marca ────────────────────────────────────────────────────────
+
+const PALETA = [
+  "#f87171", "#fb923c", "#fbbf24", "#facc15", "#a3e635", "#4ade80",
+  "#34d399", "#2dd4bf", "#22d3ee", "#38bdf8", "#60a5fa", "#818cf8",
+  "#a78bfa", "#c084fc", "#e879f9", "#f472b6", "#fb7185", "#e4e4e7",
+];
+
+/** Até 3 cores da marca do projeto, escolhidas numa paleta ou digitadas. */
+export function Cores({ name, defaultValue = [], rotulo = "Cores da marca" }: { name: string; defaultValue?: string[]; rotulo?: string }) {
+  const inicial = defaultValue.join(",");
+  const [valor, setValor] = useState(inicial);
+  const [digitada, setDigitada] = useState("");
+  const campo = useRef<HTMLInputElement>(null);
+  const { gatilho, painel, aberto, abrir, fechar } = useFlutuante();
+  const voltar = useCallback(() => setValor(inicial), [inicial]);
+  useAoLimpar(campo, voltar);
+  const lista = valor ? valor.split(",") : [];
+  const id = useId();
+
+  function por(cor: string) {
+    const c = cor.trim().toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(c) || lista.includes(c) || lista.length >= 3) return;
+    setValor([...lista, c].join(","));
+    setDigitada("");
+    if (lista.length + 1 >= 3) fechar();
+  }
+
+  return (
+    <div className="w-full">
+      <span id={`${id}-r`} className="mb-1 block text-xs font-medium text-suave">
+        {rotulo} <span className="text-apagado">(até 3, para o efeito do cartão)</span>
+      </span>
+      <input ref={campo} type="hidden" name={name} value={valor} />
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby={`${id}-r`}>
+        {lista.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => setValor(lista.filter((x) => x !== c).join(","))}
+            className="pn-cor group relative flex items-center gap-2 rounded-xl border border-borda bg-white/[0.03] py-1.5 pr-2.5 pl-1.5 font-mono text-xs text-texto hover:border-rose-400/50"
+            aria-label={`Tirar a cor ${c}`}
+          >
+            <span className="size-5 rounded-lg ring-1 ring-white/15" style={{ background: c }} />
+            {c}
+            <X aria-hidden className="size-3 text-apagado group-hover:text-rose-300" />
+          </button>
+        ))}
+        {lista.length > 1 && (
+          <span aria-hidden className="h-5 w-16 rounded-full" style={{ background: `linear-gradient(90deg, ${lista.join(", ")})` }} />
+        )}
+        {lista.length < 3 && (
+          <button
+            ref={gatilho}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={aberto}
+            data-aberto={aberto || undefined}
+            onClick={() => (aberto ? fechar() : abrir())}
+            className="pn-campo rounded-xl border border-dashed border-borda px-3 py-1.5 text-xs text-suave hover:text-texto"
+          >
+            + Cor
+          </button>
+        )}
+      </div>
+      <div
+        ref={painel}
+        popover="auto"
+        role="dialog"
+        aria-label="Escolher cor"
+        onClick={(e) => e.preventDefault()}
+        className="pn-flutuante painel w-64 rounded-2xl border border-borda bg-[#15151c] p-3 text-texto shadow-2xl shadow-black/50"
+      >
+        <div className="grid grid-cols-6 gap-1.5">
+          {PALETA.map((c, i) => (
+            <button
+              key={c}
+              type="button"
+              onClick={() => por(c)}
+              disabled={lista.includes(c)}
+              aria-label={c}
+              style={{ background: c, "--i": Math.min(i, 8) } as React.CSSProperties}
+              className="pn-opcao pn-amostra aspect-square rounded-lg ring-1 ring-white/10 disabled:opacity-30"
+            />
+          ))}
+        </div>
+        <div className="mt-3 flex gap-1.5 border-t border-borda pt-3">
+          <input
+            value={digitada}
+            onChange={(e) => setDigitada(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), por(digitada))}
+            placeholder="#00aaff"
+            maxLength={7}
+            aria-label="Cor em #rrggbb"
+            className="min-w-0 flex-1 rounded-lg border border-borda bg-white/[0.03] px-2.5 py-1.5 font-mono text-xs text-texto outline-none focus:border-violeta/60"
+          />
+          <button type="button" onClick={() => por(digitada)} className="pn-apertar rounded-lg bg-white/[0.07] px-3 text-xs font-medium hover:bg-white/[0.12]">
+            Pôr
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

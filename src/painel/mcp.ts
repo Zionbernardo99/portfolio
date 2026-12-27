@@ -61,6 +61,7 @@ const camposProjeto = {
     .optional()
     .describe("Outros links úteis (documentação, Figma, loja de apps…)"),
   logo: textoOpc(500, 'Caminho da imagem, URL https ou "si:<ícone do simpleicons.org>"'),
+  cores: z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).max(3).optional().describe("Cores da marca do projeto, em #rrggbb (até 3)"),
   categoria: textoOpc(40),
   ano: textoOpc(20),
 };

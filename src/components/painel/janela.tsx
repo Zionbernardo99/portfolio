@@ -18,12 +18,19 @@ export function JanelaForm({
   classeBotao,
   titulo,
   sub,
+  icone,
+  grande = false,
+  abrirAoCarregar = false,
   children,
 }: {
   botao: ReactNode;
   classeBotao: string;
   titulo: string;
   sub?: string;
+  icone?: ReactNode;
+  grande?: boolean;
+  /** Abre sozinha (vindo do menu do botão direito, com ?editar=1). */
+  abrirAoCarregar?: boolean;
   children: ReactNode;
 }) {
   const janela = useRef<HTMLDialogElement>(null);
@@ -46,6 +53,18 @@ export function JanelaForm({
     j.querySelector<HTMLElement>("input:not([type=hidden]), textarea")?.focus();
   }
 
+  useEffect(() => {
+    if (!abrirAoCarregar) return;
+    const j = janela.current;
+    if (j && !j.open) j.showModal();
+    // Tira o ?editar=1 do endereço para não abrir de novo ao recarregar.
+    const u = new URL(location.href);
+    if (u.searchParams.has("editar")) {
+      u.searchParams.delete("editar");
+      history.replaceState(null, "", u.pathname + u.search);
+    }
+  }, [abrirAoCarregar]);
+
   // O aviso de "criado" fica um pouco na tela e sai animando.
   useEffect(() => {
     if (!aviso || aviso.saindo) return;
@@ -66,14 +85,23 @@ export function JanelaForm({
       <dialog
         ref={janela}
         aria-label={titulo}
-        className="pn-janela painel m-auto w-[min(94vw,520px)] rounded-2xl border border-borda bg-superficie p-0 text-texto shadow-2xl"
+        className={`pn-janela pn-janela-form painel m-auto max-h-[92dvh] rounded-3xl border border-borda bg-superficie p-0 text-texto shadow-2xl ${
+          grande ? "w-[min(96vw,880px)]" : "w-[min(94vw,560px)]"
+        }`}
         onClick={(e) => e.target === janela.current && fechar()}
       >
-        <div className="p-5 sm:p-6">
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <div>
-              <h2 className="font-display text-lg font-semibold text-texto">{titulo}</h2>
-              {sub && <p className="mt-0.5 text-sm text-suave">{sub}</p>}
+        <div className={grande ? "p-5 sm:p-8" : "p-5 sm:p-7"}>
+          <div className="mb-6 flex items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              {icone && (
+                <span className="pn-janela-icone grid size-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-violeta/25 to-ciano/20 text-white ring-1 ring-white/10">
+                  {icone}
+                </span>
+              )}
+              <div>
+                <h2 className="font-display text-xl font-semibold text-texto">{titulo}</h2>
+                {sub && <p className="mt-0.5 text-sm text-suave">{sub}</p>}
+              </div>
             </div>
             <button
               type="button"

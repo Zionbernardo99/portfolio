@@ -43,6 +43,9 @@ export function LogoServico({ provedor, tamanho = 28 }: { provedor: Provedor; ta
 
 const cores = ["#8b5cf6", "#22d3ee", "#f472b6", "#34d399", "#f59e0b", "#60a5fa", "#fb7185"];
 
+/** A cor das iniciais do projeto, usada quando ele não tem cor própria. */
+export const corDoNome = (nome: string) => cores[[...nome].reduce((a, c) => a + c.charCodeAt(0), 0) % cores.length];
+
 /** Logo do projeto: imagem, ícone do simpleicons ("si:discord") ou as iniciais. */
 export function LogoProjeto({ logo, nome, tamanho = 40 }: { logo?: string | null; nome: string; tamanho?: number }) {
   if (logo?.startsWith("si:")) {
@@ -70,7 +73,7 @@ export function LogoProjeto({ logo, nome, tamanho = 40 }: { logo?: string | null
       .map((p) => p[0])
       .join("")
       .toUpperCase() || "?";
-  const cor = cores[[...nome].reduce((a, c) => a + c.charCodeAt(0), 0) % cores.length];
+  const cor = corDoNome(nome);
   return (
     <span
       className="grid shrink-0 place-items-center rounded-[28%] font-display font-semibold text-white"

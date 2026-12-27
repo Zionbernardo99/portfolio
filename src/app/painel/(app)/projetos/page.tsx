@@ -1,9 +1,9 @@
-import { Plus } from "lucide-react";
+import { FolderPlus, Plus } from "lucide-react";
 import { criarProjeto } from "@/app/painel/acoes";
 import { Enviar, FormAcao } from "@/components/painel/cliente";
 import { Abas } from "@/components/painel/abas";
 import { CartaoProjeto } from "@/components/painel/projeto";
-import { Escolha } from "@/components/painel/campos";
+import { Cores, Escolha } from "@/components/painel/campos";
 import { FecharJanela, JanelaForm } from "@/components/painel/janela";
 import { botao, botaoSecundario, campo, rotulo, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos, rotulos, SITUACOES, TIPOS, type ProjetoResumo } from "@/painel/dados";
@@ -24,8 +24,10 @@ function grade(lista: ProjetoResumo[]) {
 
 const novoProjeto = (
   <JanelaForm
+    grande
     titulo="Novo projeto"
     sub="Depois de criar, você vai direto para a página dele."
+    icone={<FolderPlus className="size-5" />}
     classeBotao={botao}
     botao={
       <>
@@ -56,6 +58,17 @@ const novoProjeto = (
         <span className={rotulo}>Próximo passo</span>
         <input name="proximo_passo" maxLength={400} className={campo} />
       </label>
+      <label>
+        <span className={rotulo}>Site no ar (opcional)</span>
+        <input name="site_url" maxLength={500} placeholder="https://…" className={campo} />
+      </label>
+      <label>
+        <span className={rotulo}>Logo (opcional)</span>
+        <input name="logo" maxLength={500} placeholder="/logos/projeto.webp ou si:nome-do-ícone" className={campo} />
+      </label>
+      <div className="sm:col-span-2">
+        <Cores name="cores" />
+      </div>
       <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
         <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
         <Enviar className={botao} pendente="Criando…">
@@ -84,7 +97,8 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
         inicial={filtro ?? ""}
         abas={[
           { chave: "", rotulo: "Ativos", conteudo: grade(todos.filter((p) => p.situacao !== "arquivado")) },
-          ...SITUACOES.filter((s) => contagem(s)).map((s) => ({
+          // Em andamento, Parado e No ar aparecem sempre; as outras, quando têm projeto.
+          ...SITUACOES.filter((s) => s === "em_andamento" || s === "pausado" || s === "no_ar" || contagem(s)).map((s) => ({
             chave: s,
             rotulo: (
               <>

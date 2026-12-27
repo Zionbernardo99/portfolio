@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Rocket, Trash2 } from "lucide-react";
+import { Lightbulb, Plus, Rocket, Trash2 } from "lucide-react";
 import { criarIdeia, excluirIdeia, ideiaParaProjeto, mudarIdeia } from "@/app/painel/acoes";
 import { Confirmar, Enviar, FormAcao } from "@/components/painel/cliente";
 import { Escolha } from "@/components/painel/campos";
-import { botao, botaoPequeno, Cartao, campo, quando, Titulo, Vazio } from "@/components/painel/ui";
+import { FecharJanela, JanelaForm } from "@/components/painel/janela";
+import { botao, botaoPequeno, botaoSecundario, campo, quando, rotulo, Titulo, Vazio } from "@/components/painel/ui";
 import { listarIdeias, rotulos, SITUACOES_IDEIA } from "@/painel/dados";
 
 export const dynamic = "force-dynamic";
@@ -74,19 +75,41 @@ export default async function Ideias() {
 
   return (
     <>
-      <Titulo sub="Anote aqui ou fale para o Claude: “anota essa ideia no painel”.">Caixa de ideias</Titulo>
-
-      <Cartao className="mb-6">
-        <FormAcao acao={criarIdeia} limparAoSalvar className="grid gap-2">
-          <input name="titulo" placeholder="Qual é a ideia?" required maxLength={200} className={campo} aria-label="Ideia" />
-          <textarea name="detalhe" placeholder="Detalhes (opcional)" maxLength={4000} rows={2} className={campo} aria-label="Detalhes" />
-          <div>
-            <Enviar className={botao} pendente="Anotando…">
-              Anotar
-            </Enviar>
-          </div>
-        </FormAcao>
-      </Cartao>
+      <Titulo
+        sub="Anote aqui ou fale para o Claude: “anota essa ideia no painel”."
+        acao={
+          <JanelaForm
+            titulo="Nova ideia"
+            sub="Fica na caixa até você decidir se vira projeto."
+            icone={<Lightbulb className="size-5" />}
+            classeBotao={botao}
+            botao={
+              <>
+                <Plus className="size-4" /> Nova ideia
+              </>
+            }
+          >
+            <FormAcao acao={criarIdeia} limparAoSalvar className="grid gap-3">
+              <label>
+                <span className={rotulo}>Qual é a ideia?</span>
+                <input name="titulo" placeholder="Ex.: app para marcar horário na barbearia" required maxLength={200} className={campo} />
+              </label>
+              <label>
+                <span className={rotulo}>Detalhes (opcional)</span>
+                <textarea name="detalhe" maxLength={4000} rows={5} className={campo} />
+              </label>
+              <div className="mt-2 flex justify-end gap-2">
+                <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
+                <Enviar className={botao} pendente="Anotando…">
+                  <Lightbulb className="size-4" /> Anotar ideia
+                </Enviar>
+              </div>
+            </FormAcao>
+          </JanelaForm>
+        }
+      >
+        Caixa de ideias
+      </Titulo>
 
       {abertas.length ? (
         <ul className="space-y-3">

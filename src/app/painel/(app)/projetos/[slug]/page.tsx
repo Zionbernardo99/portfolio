@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ChevronDown, ExternalLink, Eye, Globe, Pencil, Trash2 } from "lucide-react";
 import { criarTarefa, excluirProjeto, salvarPortfolio, salvarProjeto } from "@/app/painel/acoes";
 import { Confirmar, Enviar, FormAcao } from "@/components/painel/cliente";
-import { Chave, Escolha } from "@/components/painel/campos";
+import { Chave, Cores, Escolha } from "@/components/painel/campos";
+import { FecharJanela, JanelaForm } from "@/components/painel/janela";
 import { LogoProjeto } from "@/components/painel/logo";
 import { OndeEsta } from "@/components/painel/onde-esta";
 import { LinhaTarefa, NovaTarefa } from "@/components/painel/tarefa";
@@ -25,8 +26,15 @@ import { hospedagemDoSite } from "@/painel/hospedagem";
 
 export const dynamic = "force-dynamic";
 
-export default async function PaginaProjeto({ params }: { params: Promise<{ slug: string }> }) {
+export default async function PaginaProjeto({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ editar?: string }>;
+}) {
   const { slug } = await params;
+  const { editar: editarAberto } = await searchParams;
   const d = await detalheProjeto(decodeURIComponent(slug));
   if (!d) notFound();
   const { projeto: p, tarefas, vinculos, ideias } = d;
@@ -34,6 +42,102 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
   const abertas = tarefas.filter((t) => t.situacao === "a_fazer" || t.situacao === "fazendo");
   const feitas = tarefas.filter((t) => t.situacao === "feita");
   const canceladas = tarefas.filter((t) => t.situacao === "cancelada");
+
+  const editar = (
+    <JanelaForm
+      grande
+      abrirAoCarregar={editarAberto === "1"}
+      titulo={`Editar ${p.nome}`}
+      sub="Tudo o que aparece no painel sobre este projeto."
+      icone={<Pencil className="size-5" />}
+      classeBotao={botaoSecundario}
+      botao={
+        <>
+          <Pencil className="size-4" /> Editar
+        </>
+      }
+    >
+      <FormAcao acao={salvarProjeto} className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        <input type="hidden" name="_projeto" value={p.slug} />
+        <label>
+          <span className={rotulo}>Nome</span>
+          <input name="nome" defaultValue={p.nome} required maxLength={80} className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Próximo passo</span>
+          <input name="proximo_passo" defaultValue={p.proximo_passo} maxLength={400} className={campo} />
+        </label>
+        <div className="grid grid-cols-2 gap-3">
+          <Escolha
+            name="situacao"
+            rotulo="Situação"
+            defaultValue={p.situacao}
+            opcoes={SITUACOES.map((s) => ({ valor: s, rotulo: rotulos.situacao[s] }))}
+          />
+          <label>
+            <span className={rotulo}>Progresso (%)</span>
+            <input type="number" name="progresso" min={0} max={100} defaultValue={p.progresso} className={campo} />
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Escolha name="tipo" rotulo="Tipo" defaultValue={p.tipo} opcoes={TIPOS.map((s) => ({ valor: s, rotulo: rotulos.tipo[s] }))} />
+          <label>
+            <span className={rotulo}>Cliente</span>
+            <input name="cliente" defaultValue={p.cliente} maxLength={80} className={campo} />
+          </label>
+        </div>
+        <label className="sm:col-span-2">
+          <span className={rotulo}>Resumo</span>
+          <input name="resumo" defaultValue={p.resumo} maxLength={300} className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Descrição</span>
+          <textarea name="descricao" defaultValue={p.descricao} maxLength={6000} rows={6} className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Funcionalidades (uma por linha)</span>
+          <textarea name="funcionalidades" defaultValue={p.funcionalidades.join("\n")} rows={6} className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Site no ar</span>
+          <input name="site_url" defaultValue={p.site_url} maxLength={500} placeholder="https://…" className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Tecnologias (separadas por vírgula)</span>
+          <input name="tecnologias" defaultValue={p.tecnologias.join(", ")} className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Logo (caminho, https ou si:nome-do-ícone)</span>
+          <input name="logo" defaultValue={p.logo} maxLength={500} placeholder="/logos/projeto.webp" className={campo} />
+        </label>
+        <label>
+          <span className={rotulo}>Outros links (um por linha: Nome | https://…)</span>
+          <textarea name="links" defaultValue={p.links.map((l) => `${l.rotulo} | ${l.url}`).join("\n")} rows={2} className={campo} />
+        </label>
+        <div className="sm:col-span-2">
+          <Cores name="cores" defaultValue={p.cores} />
+        </div>
+        <div className="grid grid-cols-3 gap-3 sm:col-span-2">
+          <label>
+            <span className={rotulo}>Endereço no painel</span>
+            <input name="slug" defaultValue={p.slug} maxLength={60} className={campo} />
+          </label>
+          <label>
+            <span className={rotulo}>Ano</span>
+            <input name="ano" defaultValue={p.ano} maxLength={20} className={campo} />
+          </label>
+          <label>
+            <span className={rotulo}>Categoria do portfólio</span>
+            <input name="categoria" defaultValue={p.categoria} maxLength={40} className={campo} />
+          </label>
+        </div>
+        <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
+          <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
+          <Enviar className={botao}>Salvar</Enviar>
+        </div>
+      </FormAcao>
+    </JanelaForm>
+  );
 
   return (
     <>
@@ -62,6 +166,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {editar}
           {p.site_url && (
             <a href={p.site_url} target="_blank" rel="noopener noreferrer" className={botaoSecundario}>
               <Globe className="size-4" /> Site
@@ -165,92 +270,6 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
             <OndeEsta slug={p.slug} siteUrl={p.site_url} hospedagem={hospedagem} vinculos={vinculos} />
           </Cartao>
 
-          <Cartao>
-            <details className="pn-sanfona">
-              <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
-                <Pencil className="size-4" /> Editar projeto
-                <ChevronDown aria-hidden className="pn-seta-sanfona ml-auto size-4 text-suave" />
-              </summary>
-              <FormAcao acao={salvarProjeto} className="mt-4 grid gap-3">
-                <input type="hidden" name="_projeto" value={p.slug} />
-                <label>
-                  <span className={rotulo}>Nome</span>
-                  <input name="nome" defaultValue={p.nome} required maxLength={80} className={campo} />
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <Escolha
-                    name="situacao"
-                    rotulo="Situação"
-                    defaultValue={p.situacao}
-                    opcoes={SITUACOES.map((s) => ({ valor: s, rotulo: rotulos.situacao[s] }))}
-                  />
-                  <label>
-                    <span className={rotulo}>Progresso (%)</span>
-                    <input type="number" name="progresso" min={0} max={100} defaultValue={p.progresso} className={campo} />
-                  </label>
-                </div>
-                <label>
-                  <span className={rotulo}>Próximo passo</span>
-                  <input name="proximo_passo" defaultValue={p.proximo_passo} maxLength={400} className={campo} />
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <Escolha name="tipo" rotulo="Tipo" defaultValue={p.tipo} opcoes={TIPOS.map((s) => ({ valor: s, rotulo: rotulos.tipo[s] }))} />
-                  <label>
-                    <span className={rotulo}>Cliente</span>
-                    <input name="cliente" defaultValue={p.cliente} maxLength={80} className={campo} />
-                  </label>
-                </div>
-                <label>
-                  <span className={rotulo}>Resumo</span>
-                  <input name="resumo" defaultValue={p.resumo} maxLength={300} className={campo} />
-                </label>
-                <label>
-                  <span className={rotulo}>Descrição</span>
-                  <textarea name="descricao" defaultValue={p.descricao} maxLength={6000} rows={5} className={campo} />
-                </label>
-                <label>
-                  <span className={rotulo}>Funcionalidades (uma por linha)</span>
-                  <textarea name="funcionalidades" defaultValue={p.funcionalidades.join("\n")} rows={5} className={campo} />
-                </label>
-                <label>
-                  <span className={rotulo}>Tecnologias (separadas por vírgula)</span>
-                  <input name="tecnologias" defaultValue={p.tecnologias.join(", ")} className={campo} />
-                </label>
-                <label>
-                  <span className={rotulo}>Site no ar</span>
-                  <input name="site_url" defaultValue={p.site_url} maxLength={500} placeholder="https://…" className={campo} />
-                </label>
-                <label>
-                  <span className={rotulo}>Outros links (um por linha: Nome | https://…)</span>
-                  <textarea
-                    name="links"
-                    defaultValue={p.links.map((l) => `${l.rotulo} | ${l.url}`).join("\n")}
-                    rows={2}
-                    className={campo}
-                  />
-                </label>
-                <label>
-                  <span className={rotulo}>Logo (caminho, https ou si:nome-do-ícone)</span>
-                  <input name="logo" defaultValue={p.logo} maxLength={500} placeholder="/logos/projeto.webp" className={campo} />
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="col-span-2">
-                    <span className={rotulo}>Endereço no painel</span>
-                    <input name="slug" defaultValue={p.slug} maxLength={60} className={campo} />
-                  </label>
-                  <label>
-                    <span className={rotulo}>Ano</span>
-                    <input name="ano" defaultValue={p.ano} maxLength={20} className={campo} />
-                  </label>
-                </div>
-                <label>
-                  <span className={rotulo}>Categoria (filtro do portfólio)</span>
-                  <input name="categoria" defaultValue={p.categoria} maxLength={40} className={campo} />
-                </label>
-                <Enviar className={botao}>Salvar</Enviar>
-              </FormAcao>
-            </details>
-          </Cartao>
 
           <Cartao>
             <details className="pn-sanfona">

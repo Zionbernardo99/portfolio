@@ -59,6 +59,7 @@ function lerProjeto(f: FormData): dados.EntradaProjeto {
     tipo: txt(f, "tipo") as dados.EntradaProjeto["tipo"],
     cliente: txt(f, "cliente"),
     logo: txt(f, "logo"),
+    cores: f.has("cores") ? virgulas(f, "cores") : undefined,
     site_url: txt(f, "site_url"),
     links: f.has("links") ? links : undefined,
     tecnologias: f.has("tecnologias") ? virgulas(f, "tecnologias") : undefined,
@@ -96,6 +97,18 @@ export async function salvarProjeto(_: Estado, f: FormData): Promise<Estado> {
   }
   if (novo !== slug) redirect(`/painel/projetos/${novo}`);
   return { ok: "Salvo." };
+}
+
+/** Muda só a situação do projeto (menu do botão direito no cartão). */
+export async function mudarSituacaoProjeto(slug: string, situacao: string): Promise<Estado> {
+  await exigirDono();
+  try {
+    const p = await dados.atualizarProjeto(slug, { situacao: situacao as dados.Projeto["situacao"] });
+    atualizarTelas(p.portfolio);
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  return { ok: "Situação mudada." };
 }
 
 export async function salvarPortfolio(_: Estado, f: FormData): Promise<Estado> {
