@@ -154,7 +154,7 @@ export const esquemaProjeto = z.object({
     .optional(),
   site_url: url.optional(),
   links: z
-    .array(z.object({ rotulo: texto(60).min(1), url: z.string().trim().url().max(500) }))
+    .array(z.object({ rotulo: texto(60).min(1), url: z.string().trim().max(500).regex(/^https?:\/\/\S+$/i, "Link precisa começar com https://") }))
     .max(20)
     .optional(),
   tecnologias: lista(40, 60).optional(),

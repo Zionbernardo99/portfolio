@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { iconeMarca } from "@/lib/icones";
 import type { Provedor } from "@/painel/dados";
 
@@ -51,6 +52,18 @@ export function LogoProjeto({ logo, nome, tamanho = 40 }: { logo?: string | null
   if (logo?.startsWith("si:")) {
     const m = <Marca slug={logo.slice(3)} tamanho={tamanho} titulo={nome} />;
     if (iconeMarca(logo.slice(3))) return m;
+  } else if (logo?.startsWith("/")) {
+    // Logo do próprio site: o Next entrega já no tamanho exibido (bem mais leve que o arquivo original).
+    return (
+      <Image
+        src={logo}
+        alt={`Logo ${nome}`}
+        width={tamanho}
+        height={tamanho}
+        className="shrink-0 rounded-[28%] border border-borda bg-white/[0.04] object-cover"
+        style={{ width: tamanho, height: tamanho }}
+      />
+    );
   } else if (logo) {
     return (
       // eslint-disable-next-line @next/next/no-img-element

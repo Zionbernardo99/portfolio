@@ -1,6 +1,21 @@
 import type { NextConfig } from "next";
 
+// Cabeçalhos de segurança em todas as páginas: ninguém coloca o site dentro
+// de um iframe (protege a tela de permissão do conector), o navegador não
+// "adivinha" tipos de arquivo e links externos não levam o endereço completo.
+const seguranca = [
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: seguranca }];
+  },
   images: {
     qualities: [75, 90],
   },

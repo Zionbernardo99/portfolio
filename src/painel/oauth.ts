@@ -65,6 +65,12 @@ export async function registrarCliente(nome: string, redirects: string[]) {
   // Limpa registros velhos que nunca chegaram a ter token.
   await s`delete from oauth_clientes c where c.criado_em < now() - interval '1 day'
     and not exists (select 1 from oauth_tokens t where t.client_id = c.client_id)`;
+  // Registro é público: se alguém lotar, os mais antigos que nunca foram autorizados saem,
+  // e o conector de verdade nunca fica sem lugar.
+  await s`delete from oauth_clientes where client_id in (
+    select c.client_id from oauth_clientes c
+    where not exists (select 1 from oauth_tokens t where t.client_id = c.client_id)
+    order by c.criado_em desc offset 100)`;
   const [{ total }] = await s<{ total: number }[]>`select count(*)::int as total from oauth_clientes`;
   if (total >= 200) throw new Error("Muitos clientes registrados.");
   const clientId = `cli_${aleatorio(18)}`;
@@ -108,7 +114,7 @@ export class ErroOAuth extends Error {
 }
 
 export async function trocarCodigo(p: { codigo: string; clientId: string; redirectUri: string; verificador: string }) {
-  if (!p.codigo || !p.clientId || !p.verificador) throw new ErroOAuth("invalid_request", "Faltam parâmetros.");
+  if (!p.codigo || !p.clientId || !p.verificador || !p.redirectUri) throw new ErroOAuth("invalid_request", "Faltam parâmetros.");
   if (!/^[A-Za-z0-9\-._~]{43,128}$/.test(p.verificador)) throw new ErroOAuth("invalid_grant", "code_verifier inválido.");
   // Marca como usado na mesma instrução: o código vale uma vez só.
   const [c] = await sql()<{ client_id: string; redirect_uri: string; code_challenge: string }[]>`
@@ -117,7 +123,7 @@ export async function trocarCodigo(p: { codigo: string; clientId: string; redire
     returning client_id, redirect_uri, code_challenge`;
   if (!c) throw new ErroOAuth("invalid_grant", "Código inválido, vencido ou já usado.");
   if (c.client_id !== p.clientId) throw new ErroOAuth("invalid_grant", "O código é de outro cliente.");
-  if (p.redirectUri && c.redirect_uri !== p.redirectUri) throw new ErroOAuth("invalid_grant", "redirect_uri diferente.");
+  if (c.redirect_uri !== p.redirectUri) throw new ErroOAuth("invalid_grant", "redirect_uri diferente.");
   const desafio = createHash("sha256").update(p.verificador).digest("base64url");
   if (desafio !== c.code_challenge) throw new ErroOAuth("invalid_grant", "PKCE não confere.");
   await sql()`delete from oauth_codigos where expira_em < now() - interval '1 hour'`;
@@ -131,7 +137,14 @@ export async function renovar(p: { renovacao: string; clientId?: string }) {
     update oauth_tokens set revogado_em = now()
     where refresh_hash = ${sha256(p.renovacao)} and revogado_em is null and refresh_expira_em > now()
     returning client_id`;
-  if (!t) throw new ErroOAuth("invalid_grant", "refresh_token inválido ou vencido.");
+  if (!t) {
+    // Um refresh_token girado há mais de 2 minutos voltando é sinal de cópia roubada:
+    // derruba a conexão inteira. (Os 2 minutos cobrem o Claude repetindo um pedido que caiu.)
+    await sql()`update oauth_tokens set revogado_em = now()
+      where revogado_em is null and client_id in (select client_id from oauth_tokens
+        where refresh_hash = ${sha256(p.renovacao)} and revogado_em < now() - interval '2 minutes')`;
+    throw new ErroOAuth("invalid_grant", "refresh_token inválido ou vencido.");
+  }
   if (p.clientId && p.clientId !== t.client_id) throw new ErroOAuth("invalid_grant", "O token é de outro cliente.");
   return emitir(t.client_id);
 }

@@ -25,6 +25,7 @@ export async function POST(request: Request) {
   }
 
   if (Array.isArray(corpo)) {
+    if (corpo.length > 20) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Lote grande demais" } }, 400);
     const respostas = (await Promise.all(corpo.map((m) => atender(m)))).filter(Boolean);
     return respostas.length ? json(respostas) : new NextResponse(null, { status: 202, headers: CORS });
   }

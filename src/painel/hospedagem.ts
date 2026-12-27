@@ -15,7 +15,9 @@ export async function hospedagemDoSite(url: string): Promise<Hospedagem | null> 
     return null;
   }
   if (endereco.protocol !== "https:" && endereco.protocol !== "http:") return null;
-  const host = endereco.hostname;
+  const host = endereco.hostname.toLowerCase();
+  // Só nomes públicos: nada de IP direto, localhost ou rede interna.
+  if (/^[\d.]+$|^\[|localhost$|\.local$|\.internal$/.test(host) || !host.includes(".")) return null;
   if (host.endsWith(".vercel.app")) return { provedor: "vercel", servidor: "Vercel" };
   if (host.endsWith(".netlify.app")) return { provedor: "netlify", servidor: "Netlify" };
   if (host.endsWith(".pages.dev") || host.endsWith(".workers.dev")) return { provedor: "cloudflare", servidor: "Cloudflare" };
@@ -23,7 +25,7 @@ export async function hospedagemDoSite(url: string): Promise<Hospedagem | null> 
   try {
     const r = await fetch(endereco.origin, {
       method: "HEAD",
-      redirect: "follow",
+      redirect: "manual",
       next: { revalidate: 86_400 },
       signal: AbortSignal.timeout(2500),
     });
