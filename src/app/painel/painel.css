@@ -276,6 +276,66 @@
 }
 .pn-cartao:active { scale: 0.99; transition-duration: 200ms, 80ms, 200ms, 200ms, 200ms; }
 
+/* ── Quadros de número da visão geral ────────────────────────────────── */
+.pn-quadros > * {
+  animation: pn-entrar 320ms var(--pn-saida) both;
+}
+.pn-quadros > :nth-child(2) { animation-delay: 30ms; }
+.pn-quadros > :nth-child(3) { animation-delay: 60ms; }
+.pn-quadros > :nth-child(4) { animation-delay: 90ms; }
+.pn-quadros > :nth-child(5) { animation-delay: 120ms; }
+.pn-quadros > :nth-child(n + 6) { animation-delay: 150ms; }
+
+.pn-quadro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    translate 200ms var(--pn-saida),
+    scale 150ms var(--pn-saida),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+/* Brilho na cor do quadro, seguindo o mouse. */
+.pn-quadro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(180px circle at var(--pn-x, 50%) var(--pn-y, 50%), rgb(var(--pn-cor) / 0.16), transparent 70%);
+  opacity: 0;
+  transition: opacity 250ms var(--pn-saida);
+}
+.pn-quadro-icone {
+  transition: scale 250ms var(--pn-mola), rotate 250ms var(--pn-mola);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-quadro:hover {
+    translate: 0 -2px;
+    border-color: rgb(var(--pn-cor) / 0.35);
+    box-shadow: 0 14px 32px -18px rgb(var(--pn-cor) / 0.6);
+  }
+  .pn-quadro:hover::before { opacity: 1; }
+  .pn-quadro:hover .pn-quadro-icone { scale: 1.1; rotate: -6deg; }
+}
+.pn-quadro:focus-visible { border-color: rgb(var(--pn-cor) / 0.35); }
+.pn-quadro:active { scale: 0.98; transition-duration: 200ms, 80ms, 200ms, 200ms; }
+
+/* O número só aparece quando a contagem começa, para não piscar o valor final antes. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .pn-contador:not([data-pronto]) { opacity: 0; }
+}
+
+/* Atrasadas: um anel pulsa no ícone para chamar a atenção. */
+@keyframes pn-alerta {
+  from { opacity: 0.7; scale: 1; }
+  to { opacity: 0; scale: 1.6; }
+}
+.pn-quadro-alerta {
+  border: 1px solid rgb(var(--pn-cor) / 0.8);
+  animation: pn-alerta 1.4s var(--pn-saida) 600ms 3 both;
+}
+
 /* ── Janela de confirmação ───────────────────────────────────────────── */
 .pn-janela {
   opacity: 0;
@@ -322,13 +382,18 @@
   .pn-troca,
   .pn-esqueleto,
   .pn-numero,
+  .pn-quadros > *,
+  .pn-quadro-alerta,
   .pn-aviso,
   .pn-linha[data-nova] {
     animation: none !important;
   }
   .pn-apertar:active:not(:disabled),
   .pn-cartao:active,
+  .pn-quadro:active,
+  .pn-quadro:hover .pn-quadro-icone,
   .pn-check[data-marcando="true"] { scale: none; }
-  .pn-cartao:hover { translate: none; }
+  .pn-cartao:hover,
+  .pn-quadro:hover { translate: none; }
   /* O giro e o pulso continuam: são o próprio sinal de que está carregando. */
 }

@@ -4,21 +4,10 @@ import { CartaoProjeto } from "@/components/painel/projeto";
 import { LinhaTarefa } from "@/components/painel/tarefa";
 import { Cartao, LinkTexto, Subtitulo, Titulo, Vazio, quando } from "@/components/painel/ui";
 import { Markdown } from "@/components/painel/markdown";
+import { Quadro } from "@/components/painel/quadros";
 import { listarProjetos, listarResumos, listarTarefas, numerosGerais } from "@/painel/dados";
 
 export const dynamic = "force-dynamic";
-
-function Numero({ valor, texto, icone, tom = "" }: { valor: number; texto: string; icone: React.ReactNode; tom?: string }) {
-  return (
-    <Cartao className="flex items-center gap-4 p-4">
-      <span className={`grid size-10 place-items-center rounded-xl bg-white/[0.05] ${tom}`}>{icone}</span>
-      <span>
-        <span className="block font-display text-2xl font-semibold leading-none">{valor}</span>
-        <span className="mt-1 block text-xs text-suave">{texto}</span>
-      </span>
-    </Cartao>
-  );
-}
 
 export default async function VisaoGeral() {
   const [n, projetos, abertas, feitas, resumos] = await Promise.all([
@@ -36,13 +25,21 @@ export default async function VisaoGeral() {
     <>
       <Titulo sub={hoje.charAt(0).toUpperCase() + hoje.slice(1)}>Olá, Zion</Titulo>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Numero valor={n.em_andamento} texto="em andamento" icone={<FolderKanban className="size-5" />} tom="text-violet-300" />
-        <Numero valor={n.no_ar} texto="no ar" icone={<Rocket className="size-5" />} tom="text-emerald-300" />
-        <Numero valor={n.abertas} texto="tarefas abertas" icone={<ListTodo className="size-5" />} tom="text-cyan-300" />
-        <Numero valor={n.atrasadas} texto="atrasadas" icone={<AlertTriangle className="size-5" />} tom={n.atrasadas ? "text-rose-300" : "text-zinc-400"} />
-        <Numero valor={n.feitas_semana} texto="feitas na semana" icone={<CheckCircle2 className="size-5" />} tom="text-emerald-300" />
-        <Numero valor={n.ideias_novas} texto="ideias novas" icone={<Lightbulb className="size-5" />} tom="text-amber-300" />
+      <div className="pn-quadros grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <Quadro valor={n.em_andamento} texto="em andamento" href="/painel/projetos?situacao=em_andamento" icone={<FolderKanban className="size-5" />} tom="text-violet-300" cor="167 139 250" />
+        <Quadro valor={n.no_ar} texto="no ar" href="/painel/projetos?situacao=no_ar" icone={<Rocket className="size-5" />} tom="text-emerald-300" cor="110 231 183" />
+        <Quadro valor={n.abertas} texto="tarefas abertas" href="/painel/pendencias" icone={<ListTodo className="size-5" />} tom="text-cyan-300" cor="103 232 249" />
+        <Quadro
+          valor={n.atrasadas}
+          texto="atrasadas"
+          href="/painel/pendencias?ver=atrasadas"
+          icone={<AlertTriangle className="size-5" />}
+          tom={n.atrasadas ? "text-rose-300" : "text-zinc-400"}
+          cor={n.atrasadas ? "253 164 175" : "161 161 170"}
+          alerta={n.atrasadas > 0}
+        />
+        <Quadro valor={n.feitas_semana} texto="feitas na semana" href="/painel/resumos" icone={<CheckCircle2 className="size-5" />} tom="text-emerald-300" cor="110 231 183" />
+        <Quadro valor={n.ideias_novas} texto="ideias novas" href="/painel/ideias" icone={<Lightbulb className="size-5" />} tom="text-amber-300" cor="252 211 77" />
       </div>
 
       <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
