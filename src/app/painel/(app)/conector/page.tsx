@@ -1,5 +1,6 @@
 import { desconectar } from "@/app/painel/acoes";
 import { Confirmar } from "@/components/painel/cliente";
+import { LogoProjeto } from "@/components/painel/logo";
 import { botaoPequeno, Cartao, quando, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
 import { config } from "@/painel/config";
 import { FERRAMENTAS, INSTRUCOES } from "@/painel/mcp";
@@ -65,6 +66,11 @@ export default async function Conector() {
               <ul className="space-y-3">
                 {conexoes.map((c) => (
                   <li key={c.id} className="flex items-center gap-3">
+                    {/claude/i.test(c.nome) ? (
+                      <LogoProjeto logo="si:claude" nome="Claude" tamanho={34} />
+                    ) : (
+                      <LogoProjeto nome={c.nome || "MCP"} tamanho={34} />
+                    )}
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm text-texto">{c.nome || "Cliente MCP"}</span>
                       <span className="block text-xs text-apagado">

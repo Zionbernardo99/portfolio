@@ -3,7 +3,9 @@ import { criarProjeto } from "@/app/painel/acoes";
 import { Enviar, FormAcao } from "@/components/painel/cliente";
 import { Abas } from "@/components/painel/abas";
 import { CartaoProjeto } from "@/components/painel/projeto";
-import { botao, Cartao, campo, rotulo, Titulo, Vazio } from "@/components/painel/ui";
+import { Escolha } from "@/components/painel/campos";
+import { FecharJanela, JanelaForm } from "@/components/painel/janela";
+import { botao, botaoSecundario, campo, rotulo, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos, rotulos, SITUACOES, TIPOS, type ProjetoResumo } from "@/painel/dados";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,50 @@ function grade(lista: ProjetoResumo[]) {
   );
 }
 
+const novoProjeto = (
+  <JanelaForm
+    titulo="Novo projeto"
+    sub="Depois de criar, você vai direto para a página dele."
+    classeBotao={botao}
+    botao={
+      <>
+        <Plus className="size-4" /> Novo projeto
+      </>
+    }
+  >
+    <FormAcao acao={criarProjeto} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <label>
+        <span className={rotulo}>Nome</span>
+        <input name="nome" required maxLength={80} className={campo} />
+      </label>
+      <label>
+        <span className={rotulo}>Repositório no GitHub (opcional)</span>
+        <input name="repo" placeholder="Zionbernardo99/nome" maxLength={200} className={campo} />
+      </label>
+      <label className="sm:col-span-2">
+        <span className={rotulo}>Resumo</span>
+        <input name="resumo" maxLength={300} className={campo} />
+      </label>
+      <Escolha name="situacao" rotulo="Situação" defaultValue="em_andamento" opcoes={SITUACOES.map((s) => ({ valor: s, rotulo: rotulos.situacao[s] }))} />
+      <Escolha name="tipo" rotulo="Tipo" defaultValue="pessoal" opcoes={TIPOS.map((s) => ({ valor: s, rotulo: rotulos.tipo[s] }))} />
+      <label>
+        <span className={rotulo}>Cliente (se for de cliente)</span>
+        <input name="cliente" maxLength={80} className={campo} />
+      </label>
+      <label>
+        <span className={rotulo}>Próximo passo</span>
+        <input name="proximo_passo" maxLength={400} className={campo} />
+      </label>
+      <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
+        <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
+        <Enviar className={botao} pendente="Criando…">
+          <Plus className="size-4" /> Criar projeto
+        </Enviar>
+      </div>
+    </FormAcao>
+  </JanelaForm>
+);
+
 export default async function Projetos({ searchParams }: { searchParams: Promise<{ situacao?: string }> }) {
   const { situacao } = await searchParams;
   const filtro = SITUACOES.includes(situacao as (typeof SITUACOES)[number]) ? situacao : undefined;
@@ -28,7 +74,9 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Titulo sub={`${todos.length} projetos no painel`}>Projetos</Titulo>
+      <Titulo sub={`${todos.length} projetos no painel`} acao={novoProjeto}>
+        Projetos
+      </Titulo>
 
       <Abas
         base="/painel/projetos"
@@ -48,60 +96,6 @@ export default async function Projetos({ searchParams }: { searchParams: Promise
         ]}
       />
 
-      <Cartao className="mt-10">
-        <details className="pn-sanfona">
-          <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
-            <Plus className="size-4" /> Novo projeto
-          </summary>
-          <FormAcao acao={criarProjeto} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label>
-              <span className={rotulo}>Nome</span>
-              <input name="nome" required maxLength={80} className={campo} />
-            </label>
-            <label>
-              <span className={rotulo}>Repositório no GitHub (opcional)</span>
-              <input name="repo" placeholder="Zionbernardo99/nome" maxLength={200} className={campo} />
-            </label>
-            <label className="sm:col-span-2">
-              <span className={rotulo}>Resumo</span>
-              <input name="resumo" maxLength={300} className={campo} />
-            </label>
-            <label>
-              <span className={rotulo}>Situação</span>
-              <select name="situacao" defaultValue="em_andamento" className={campo}>
-                {SITUACOES.map((s) => (
-                  <option key={s} value={s}>
-                    {rotulos.situacao[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className={rotulo}>Tipo</span>
-              <select name="tipo" defaultValue="pessoal" className={campo}>
-                {TIPOS.map((s) => (
-                  <option key={s} value={s}>
-                    {rotulos.tipo[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className={rotulo}>Cliente (se for de cliente)</span>
-              <input name="cliente" maxLength={80} className={campo} />
-            </label>
-            <label>
-              <span className={rotulo}>Próximo passo</span>
-              <input name="proximo_passo" maxLength={400} className={campo} />
-            </label>
-            <div className="sm:col-span-2">
-              <Enviar className={botao} pendente="Criando…">
-                Criar projeto
-              </Enviar>
-            </div>
-          </FormAcao>
-        </details>
-      </Cartao>
     </>
   );
 }

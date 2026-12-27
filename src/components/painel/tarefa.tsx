@@ -1,16 +1,30 @@
 import Link from "next/link";
-import { Circle, CircleDot, Pencil, Trash2, Undo2 } from "lucide-react";
+import { Circle, CircleDot, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { editarTarefa, excluirTarefa, mudarTarefa } from "@/app/painel/acoes";
 import { PRIORIDADES, rotulos, SITUACOES_TAREFA, type Tarefa } from "@/painel/dados";
 import { BotaoAcao, BotaoConcluir, Confirmar, Enviar, FormAcao } from "./cliente";
+import { Calendario, Escolha } from "./campos";
+import { FecharJanela, JanelaForm } from "./janela";
 import { LogoProjeto } from "./logo";
-import { botao, botaoPequeno, campo, campoBase, dataCurta, hojeIso, Prioridade, quando, rotulo } from "./ui";
+import { botao, botaoPequeno, botaoSecundario, campo, dataCurta, hojeIso, Prioridade, quando, rotulo } from "./ui";
 
 function Autor({ quem }: { quem: "zion" | "claude" }) {
   return (
     <span className={quem === "claude" ? "text-orange-300/90" : "text-violet-300/90"}>{rotulos.autor[quem]}</span>
   );
 }
+
+const opcoesPrioridade = PRIORIDADES.map((p) => ({
+  valor: p,
+  rotulo: `Prioridade ${rotulos.prioridade[p].toLowerCase()}`,
+  cor: p === "alta" ? "bg-rose-400" : p === "normal" ? "bg-cyan-400" : "bg-zinc-500",
+}));
+const corSituacaoTarefa: Record<Tarefa["situacao"], string> = {
+  a_fazer: "bg-zinc-400",
+  fazendo: "bg-cyan-400",
+  feita: "bg-emerald-400",
+  cancelada: "bg-zinc-600",
+};
 
 /** Mexida nos últimos 20 segundos. */
 const recente = (d: Date | string) => Date.now() - new Date(d).getTime() < 20_000;
@@ -113,30 +127,14 @@ export function LinhaTarefa({ t, mostrarProjeto = false }: { t: Tarefa; mostrarP
             <span className={rotulo}>Detalhe</span>
             <textarea name="detalhe" defaultValue={t.detalhe} maxLength={4000} rows={2} className={campo} />
           </label>
-          <label>
-            <span className={rotulo}>Situação</span>
-            <select name="situacao" defaultValue={t.situacao} className={campo}>
-              {SITUACOES_TAREFA.map((s) => (
-                <option key={s} value={s}>
-                  {rotulos.tarefa[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className={rotulo}>Prioridade</span>
-            <select name="prioridade" defaultValue={t.prioridade} className={campo}>
-              {PRIORIDADES.map((s) => (
-                <option key={s} value={s}>
-                  {rotulos.prioridade[s]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className={rotulo}>Prazo</span>
-            <input type="date" name="prazo" defaultValue={t.prazo ?? ""} className={campo} />
-          </label>
+          <Escolha
+            name="situacao"
+            rotulo="Situação"
+            defaultValue={t.situacao}
+            opcoes={SITUACOES_TAREFA.map((s) => ({ valor: s, rotulo: rotulos.tarefa[s], cor: corSituacaoTarefa[s] }))}
+          />
+          <Escolha name="prioridade" rotulo="Prioridade" defaultValue={t.prioridade} opcoes={opcoesPrioridade} />
+          <Calendario name="prazo" rotulo="Prazo" defaultValue={t.prazo} />
           <div className="flex items-end">
             <Enviar className={botao}>Salvar</Enviar>
           </div>
@@ -146,42 +144,58 @@ export function LinhaTarefa({ t, mostrarProjeto = false }: { t: Tarefa; mostrarP
   );
 }
 
+/** Botão "Nova tarefa" que abre a janela com o formulário. */
 export function NovaTarefa({
   projeto,
   projetos,
   acao,
+  pequeno = false,
 }: {
   projeto?: string;
   projetos?: { slug: string; nome: string }[];
   acao: Parameters<typeof FormAcao>[0]["acao"];
+  pequeno?: boolean;
 }) {
   return (
-    <FormAcao acao={acao} limparAoSalvar className="flex flex-col gap-2">
-      {projeto && <input type="hidden" name="_projeto" value={projeto} />}
-      <input name="titulo" placeholder="Nova tarefa…" maxLength={200} required className={campo} aria-label="Nova tarefa" />
-      <div className="flex flex-wrap gap-2">
+    <JanelaForm
+      titulo="Nova tarefa"
+      sub={projeto ? "Entra direto neste projeto." : "Escolha o projeto ou deixe em Geral."}
+      classeBotao={pequeno ? botaoSecundario : botao}
+      botao={
+        <>
+          <Plus className="size-4" /> Nova tarefa
+        </>
+      }
+    >
+      <FormAcao acao={acao} limparAoSalvar className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {projeto && <input type="hidden" name="_projeto" value={projeto} />}
+        <label className="sm:col-span-2">
+          <span className={rotulo}>O que precisa ser feito</span>
+          <input name="titulo" placeholder="Ex.: trocar as fotos da página inicial" maxLength={200} required className={campo} />
+        </label>
+        <label className="sm:col-span-2">
+          <span className={rotulo}>Detalhe (opcional)</span>
+          <textarea name="detalhe" maxLength={4000} rows={3} className={campo} />
+        </label>
         {projetos && (
-          <select name="projeto" className={`${campoBase} min-w-0 flex-1`} aria-label="Projeto" defaultValue="">
-            <option value="">Geral (sem projeto)</option>
-            {projetos.map((p) => (
-              <option key={p.slug} value={p.slug}>
-                {p.nome}
-              </option>
-            ))}
-          </select>
+          <div className="sm:col-span-2">
+            <Escolha
+              name="projeto"
+              rotulo="Projeto"
+              defaultValue=""
+              opcoes={[{ valor: "", rotulo: "Geral (sem projeto)" }, ...projetos.map((p) => ({ valor: p.slug, rotulo: p.nome }))]}
+            />
+          </div>
         )}
-        <select name="prioridade" defaultValue="normal" className={campoBase} aria-label="Prioridade">
-          {PRIORIDADES.map((s) => (
-            <option key={s} value={s}>
-              Prioridade {rotulos.prioridade[s].toLowerCase()}
-            </option>
-          ))}
-        </select>
-        <input type="date" name="prazo" className={campoBase} aria-label="Prazo" title="Prazo (opcional)" />
-        <Enviar className={botao} pendente="Criando…">
-          Adicionar
-        </Enviar>
-      </div>
-    </FormAcao>
+        <Escolha name="prioridade" rotulo="Prioridade" defaultValue="normal" opcoes={opcoesPrioridade} />
+        <Calendario name="prazo" rotulo="Prazo" />
+        <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
+          <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
+          <Enviar className={botao} pendente="Criando…">
+            <Plus className="size-4" /> Criar tarefa
+          </Enviar>
+        </div>
+      </FormAcao>
+    </JanelaForm>
   );
 }

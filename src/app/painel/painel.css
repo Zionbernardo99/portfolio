@@ -336,6 +336,189 @@
   animation: pn-alerta 1.4s var(--pn-saida) 600ms 3 both;
 }
 
+/* ── Campos nossos: lista de opções e calendário ─────────────────────── */
+.pn-campo {
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    scale 150ms var(--pn-saida);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-campo:hover { border-color: rgb(255 255 255 / 0.16); background-color: rgb(255 255 255 / 0.05); }
+}
+.pn-campo:focus-visible,
+.pn-campo[data-aberto] {
+  outline: none;
+  border-color: rgb(139 92 246 / 0.6);
+  box-shadow: 0 0 0 3px rgb(139 92 246 / 0.2);
+}
+.pn-campo:active { scale: 0.985; transition-duration: 200ms, 200ms, 200ms, 80ms; }
+.pn-seta { transition: rotate 250ms var(--pn-saida); }
+.pn-campo[data-aberto] .pn-seta { rotate: 180deg; }
+
+/* O painel sai do botão: cresce de cima (ou de baixo, se abriu para cima). */
+.pn-flutuante {
+  inset: auto;
+  margin: 0;
+  transform-origin: top center;
+  opacity: 0;
+  scale: 0.96;
+  translate: 0 -4px;
+  transition:
+    opacity 150ms var(--pn-saida),
+    scale 150ms var(--pn-saida),
+    translate 150ms var(--pn-saida),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+.pn-flutuante[data-lado="cima"] { transform-origin: bottom center; translate: 0 4px; }
+.pn-flutuante:popover-open {
+  opacity: 1;
+  scale: 1;
+  translate: 0 0;
+  transition-duration: 250ms;
+}
+@starting-style {
+  .pn-flutuante:popover-open { opacity: 0; scale: 0.96; translate: 0 -4px; }
+  .pn-flutuante[data-lado="cima"]:popover-open { translate: 0 4px; }
+}
+
+/* Opções entram em cascata e o destaque acompanha o mouse e o teclado. */
+@keyframes pn-opcao {
+  from { opacity: 0; translate: 0 -3px; }
+}
+.pn-flutuante:popover-open .pn-opcao {
+  animation: pn-opcao 200ms var(--pn-saida) both;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+.pn-opcao {
+  transition: background-color 120ms ease, color 120ms ease, translate 150ms var(--pn-saida);
+}
+.pn-opcao:hover:not(:disabled),
+.pn-opcao:focus-visible { background-color: rgb(255 255 255 / 0.07); }
+.pn-opcao:focus-visible { box-shadow: inset 0 0 0 1px rgb(139 92 246 / 0.5); }
+.pn-opcao[aria-selected="true"] { background-color: rgb(139 92 246 / 0.14); }
+.pn-opcao:active:not(:disabled) { translate: 2px 0; }
+
+/* Calendário: o mês novo entra do lado para onde você foi. */
+@keyframes pn-mes-frente { from { opacity: 0; translate: 14px 0; } }
+@keyframes pn-mes-tras { from { opacity: 0; translate: -14px 0; } }
+.pn-mes[data-direcao="frente"] { animation: pn-mes-frente 250ms var(--pn-saida) both; }
+.pn-mes[data-direcao="tras"] { animation: pn-mes-tras 250ms var(--pn-saida) both; }
+.pn-dia {
+  transition: background-color 120ms ease, color 120ms ease, scale 150ms var(--pn-mola);
+}
+.pn-dia:focus-visible { box-shadow: 0 0 0 2px rgb(139 92 246 / 0.7); }
+.pn-dia:active { scale: 0.9; transition-duration: 120ms, 120ms, 80ms; }
+@keyframes pn-dia-escolhido { from { scale: 0.6; } }
+.pn-dia[aria-pressed="true"] { animation: pn-dia-escolhido 300ms var(--pn-mola); }
+.pn-icone { transition: background-color 120ms ease, color 120ms ease, scale 150ms var(--pn-saida); }
+.pn-icone:active { scale: 0.9; transition-duration: 120ms, 120ms, 80ms; }
+
+/* Chave liga/desliga no lugar da caixinha de marcar. */
+.pn-chave {
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  cursor: pointer;
+  transition: background-color 200ms ease, box-shadow 200ms ease;
+}
+.pn-chave::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  transition: translate 250ms var(--pn-mola), scale 150ms var(--pn-saida);
+}
+.pn-chave:checked { background: linear-gradient(90deg, var(--color-violeta), var(--color-ciano)); box-shadow: none; }
+.pn-chave:checked::before { translate: 1rem 0; }
+.pn-chave:active::before { scale: 0.85 1; }
+.pn-chave:focus-visible { outline: 2px solid rgb(139 92 246 / 0.7); outline-offset: 2px; }
+
+/* ── Botões com mais vida ────────────────────────────────────────────── */
+/* Principal: sobe de leve, um brilho passa por cima e o ícone mexe. */
+.pn-botao {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition:
+    scale 150ms var(--pn-saida),
+    translate 200ms var(--pn-saida),
+    box-shadow 200ms ease,
+    opacity 200ms ease;
+}
+.pn-botao::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.35) 50%, transparent 70%);
+  translate: -110% 0;
+  pointer-events: none;
+}
+.pn-botao svg { transition: rotate 300ms var(--pn-mola), translate 250ms var(--pn-mola); }
+@media (hover: hover) and (pointer: fine) {
+  .pn-botao:hover:not(:disabled) {
+    translate: 0 -1px;
+    box-shadow: 0 10px 24px -12px rgb(139 92 246 / 0.7);
+  }
+  .pn-botao:hover:not(:disabled)::after {
+    translate: 110% 0;
+    transition: translate 500ms var(--pn-saida);
+  }
+  .pn-botao:hover:not(:disabled) .lucide-plus { rotate: 90deg; }
+  .pn-botao:hover:not(:disabled) .lucide-arrow-right,
+  .pn-botao:hover:not(:disabled) .lucide-external-link { translate: 2px 0; }
+}
+.pn-botao:active:not(:disabled) { scale: 0.97; translate: 0 0; transition-duration: 80ms, 80ms, 200ms, 200ms; }
+
+/* Secundários e pequenos: a borda acende e o ícone dá um pulinho. */
+.pn-botao-leve svg { transition: rotate 300ms var(--pn-mola), translate 250ms var(--pn-mola), scale 250ms var(--pn-mola); }
+@media (hover: hover) and (pointer: fine) {
+  .pn-botao-leve:hover:not(:disabled) { border-color: rgb(255 255 255 / 0.18); }
+  .pn-botao-leve:hover:not(:disabled) svg { scale: 1.12; }
+  .pn-botao-leve:hover:not(:disabled) .lucide-trash-2 { rotate: -10deg; }
+  .pn-botao-leve:hover:not(:disabled) .lucide-unlink { rotate: 12deg; }
+  .pn-botao-leve:hover:not(:disabled) .lucide-external-link,
+  .pn-botao-leve:hover:not(:disabled) .lucide-arrow-up-right { translate: 1px -1px; }
+}
+
+/* Linhas do "Onde está": sobem de leve e a setinha aponta para fora. */
+.pn-lugar {
+  transition: translate 200ms var(--pn-saida), border-color 200ms ease, background-color 200ms ease;
+}
+.pn-seta-link { transition: translate 250ms var(--pn-mola), color 200ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .pn-lugar:has(a:hover) {
+    translate: 0 -1px;
+    border-color: rgb(255 255 255 / 0.16);
+    background-color: rgb(255 255 255 / 0.045);
+  }
+  .pn-lugar a:hover .pn-seta-link { translate: 2px -2px; color: var(--color-texto); }
+}
+
+/* Seta da sanfona vira quando abre. */
+.pn-seta-sanfona { transition: rotate 250ms var(--pn-saida); }
+.pn-sanfona[open] > summary .pn-seta-sanfona { rotate: 180deg; }
+
+/* Aviso solto na tela (depois de fechar a janela). */
+.pn-aviso-solto {
+  animation: pn-aviso 250ms var(--pn-saida) both;
+  transition: opacity 150ms ease-out, translate 150ms ease-out;
+}
+.pn-aviso-solto[data-saindo="true"] { opacity: 0; translate: 0 6px; }
+
 /* ── Janela de confirmação ───────────────────────────────────────────── */
 .pn-janela {
   opacity: 0;
@@ -384,16 +567,26 @@
   .pn-numero,
   .pn-quadros > *,
   .pn-quadro-alerta,
+  .pn-flutuante:popover-open .pn-opcao,
+  .pn-mes,
+  .pn-dia[aria-pressed="true"],
+  .pn-aviso-solto,
   .pn-aviso,
   .pn-linha[data-nova] {
     animation: none !important;
   }
   .pn-apertar:active:not(:disabled),
   .pn-cartao:active,
+  .pn-botao:active:not(:disabled),
+  .pn-campo:active,
+  .pn-dia:active,
+  .pn-icone:active,
   .pn-quadro:active,
   .pn-quadro:hover .pn-quadro-icone,
   .pn-check[data-marcando="true"] { scale: none; }
   .pn-cartao:hover,
+  .pn-lugar:has(a:hover),
+  .pn-botao:hover:not(:disabled),
   .pn-quadro:hover { translate: none; }
   /* O giro e o pulso continuam: são o próprio sinal de que está carregando. */
 }

@@ -51,11 +51,12 @@ export default async function Pendencias({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <Titulo sub={`${abertas.length} abertas${atrasadas.length ? `, ${atrasadas.length} atrasadas` : ", nenhuma atrasada"}`}>Pendências</Titulo>
-
-      <Cartao className="mb-6">
-        <NovaTarefa projetos={projetos.map((p) => ({ slug: p.slug, nome: p.nome }))} acao={criarTarefa} />
-      </Cartao>
+      <Titulo
+        sub={`${abertas.length} abertas${atrasadas.length ? `, ${atrasadas.length} atrasadas` : ", nenhuma atrasada"}`}
+        acao={<NovaTarefa projetos={projetos.map((p) => ({ slug: p.slug, nome: p.nome }))} acao={criarTarefa} />}
+      >
+        Pendências
+      </Titulo>
 
       <Abas
         base="/painel/pendencias"

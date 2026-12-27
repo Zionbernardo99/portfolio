@@ -1,11 +1,19 @@
 import Link from "next/link";
 import { Rocket, Trash2 } from "lucide-react";
 import { criarIdeia, excluirIdeia, ideiaParaProjeto, mudarIdeia } from "@/app/painel/acoes";
-import { Confirmar, Enviar, FormAcao, SelectAuto } from "@/components/painel/cliente";
-import { botao, botaoPequeno, Cartao, campo, campoBase, quando, Titulo, Vazio } from "@/components/painel/ui";
+import { Confirmar, Enviar, FormAcao } from "@/components/painel/cliente";
+import { Escolha } from "@/components/painel/campos";
+import { botao, botaoPequeno, Cartao, campo, quando, Titulo, Vazio } from "@/components/painel/ui";
 import { listarIdeias, rotulos, SITUACOES_IDEIA } from "@/painel/dados";
 
 export const dynamic = "force-dynamic";
+
+const corIdeia: Record<(typeof SITUACOES_IDEIA)[number], string> = {
+  nova: "bg-amber-300",
+  pensando: "bg-violet-400",
+  virou_projeto: "bg-emerald-400",
+  descartada: "bg-zinc-600",
+};
 
 export default async function Ideias() {
   const ideias = await listarIdeias();
@@ -36,13 +44,14 @@ export default async function Ideias() {
       <div className="flex items-center gap-1.5">
         <form action={mudarIdeia}>
           <input type="hidden" name="_ideia" value={i.id} />
-          <SelectAuto name="situacao" defaultValue={i.situacao} className={`${campoBase} py-1 text-xs`} aria-label="Situação da ideia">
-            {SITUACOES_IDEIA.map((s) => (
-              <option key={s} value={s}>
-                {rotulos.ideia[s]}
-              </option>
-            ))}
-          </SelectAuto>
+          <Escolha
+            name="situacao"
+            pequeno
+            autoEnviar
+            ariaLabel="Situação da ideia"
+            defaultValue={i.situacao}
+            opcoes={SITUACOES_IDEIA.map((s) => ({ valor: s, rotulo: rotulos.ideia[s], cor: corIdeia[s] }))}
+          />
         </form>
         {!i.projeto_id && (
           <form action={ideiaParaProjeto}>

@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState, type ReactNode } from "rea
 import { createPortal, useFormStatus } from "react-dom";
 import { Check, LoaderCircle } from "lucide-react";
 import type { Estado } from "@/app/painel/acoes";
+import { useJanela } from "./janela";
 
 type Aviso = { id: number; tipo: "ok" | "erro"; texto: string; saindo: boolean };
 
@@ -21,19 +22,25 @@ export function FormAcao({
 }) {
   const [estado, enviar] = useActionState(acao, null);
   const ref = useRef<HTMLFormElement>(null);
+  const janela = useJanela();
 
   // Cada resposta da ação vira um aviso novo (e anima de novo).
   const [visto, setVisto] = useState<Estado>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   if (estado !== visto) {
     setVisto(estado);
-    const texto = estado?.erro ?? estado?.ok;
+    // Dentro de uma janela, o "salvo" aparece fora dela, depois que ela fecha.
+    const texto = estado?.erro ?? (janela ? undefined : estado?.ok);
     setAviso(texto ? { id: (aviso?.id ?? 0) + 1, tipo: estado?.erro ? "erro" : "ok", texto, saindo: false } : null);
   }
 
+  const tratado = useRef<Estado>(null);
   useEffect(() => {
-    if (estado?.ok && limparAoSalvar) ref.current?.reset();
-  }, [estado, limparAoSalvar]);
+    if (!estado?.ok || tratado.current === estado) return;
+    tratado.current = estado;
+    if (limparAoSalvar) ref.current?.reset();
+    janela?.concluir(estado.ok);
+  }, [estado, limparAoSalvar, janela]);
 
   // O "Salvo." some sozinho; o erro fica até a próxima tentativa.
   useEffect(() => {
@@ -181,9 +188,4 @@ export function Confirmar({ pergunta, children, className = "" }: { pergunta: st
         )}
     </>
   );
-}
-
-/** Envia o formulário assim que o valor do select muda. */
-export function SelectAuto(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} onChange={(e) => e.currentTarget.form?.requestSubmit()} />;
 }

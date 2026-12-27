@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Unlink } from "lucide-react";
 import { desvincular, vincular } from "@/app/painel/acoes";
-import { Confirmar, SelectAuto } from "./cliente";
+import { Confirmar } from "./cliente";
+import { Escolha } from "./campos";
 import { LogoProjeto } from "./logo";
-import { botaoPequeno, campoBase } from "./ui";
+import { botaoPequeno } from "./ui";
 import type { Provedor } from "@/painel/dados";
 
 export type ProjetoCurto = { slug: string; nome: string; logo: string };
@@ -52,16 +53,15 @@ export function ProjetoDoRecurso({
       <input type="hidden" name="provedor" value={provedor} />
       <input type="hidden" name="recurso" value={recurso} />
       <input type="hidden" name="nome" value={nome} />
-      <SelectAuto name="projeto" defaultValue="" className={`${campoBase} w-full max-w-56 py-1 text-xs`} aria-label={`Ligar ${nome} a um projeto`}>
-        <option value="" disabled>
-          Ligar a um projeto…
-        </option>
-        {projetos.map((p) => (
-          <option key={p.slug} value={p.slug}>
-            {p.nome}
-          </option>
-        ))}
-      </SelectAuto>
+      <Escolha
+        name="projeto"
+        pequeno
+        autoEnviar
+        defaultValue=""
+        placeholder="Ligar a um projeto…"
+        ariaLabel={`Ligar ${nome} a um projeto`}
+        opcoes={projetos.map((p) => ({ valor: p.slug, rotulo: p.nome }))}
+      />
     </form>
   );
 }

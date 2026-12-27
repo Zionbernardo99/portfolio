@@ -1,20 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Eye, Globe, Pencil, Trash2, Unlink } from "lucide-react";
-import {
-  criarTarefa,
-  desvincular,
-  excluirProjeto,
-  salvarPortfolio,
-  salvarProjeto,
-  vincular,
-} from "@/app/painel/acoes";
+import { ArrowLeft, ChevronDown, ExternalLink, Eye, Globe, Pencil, Trash2 } from "lucide-react";
+import { criarTarefa, excluirProjeto, salvarPortfolio, salvarProjeto } from "@/app/painel/acoes";
 import { Confirmar, Enviar, FormAcao } from "@/components/painel/cliente";
-import { LogoProjeto, LogoServico, nomeDoServico } from "@/components/painel/logo";
+import { Chave, Escolha } from "@/components/painel/campos";
+import { LogoProjeto } from "@/components/painel/logo";
+import { OndeEsta } from "@/components/painel/onde-esta";
 import { LinhaTarefa, NovaTarefa } from "@/components/painel/tarefa";
 import {
   botao,
-  botaoPequeno,
   botaoSecundario,
   Cartao,
   campo,
@@ -26,7 +20,8 @@ import {
   Subtitulo,
   Vazio,
 } from "@/components/painel/ui";
-import { detalheProjeto, PROVEDORES, rotulos, SITUACOES, TIPOS } from "@/painel/dados";
+import { detalheProjeto, rotulos, SITUACOES, TIPOS } from "@/painel/dados";
+import { hospedagemDoSite } from "@/painel/hospedagem";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +30,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
   const d = await detalheProjeto(decodeURIComponent(slug));
   if (!d) notFound();
   const { projeto: p, tarefas, vinculos, ideias } = d;
+  const hospedagem = p.site_url ? await hospedagemDoSite(p.site_url) : null;
   const abertas = tarefas.filter((t) => t.situacao === "a_fazer" || t.situacao === "fazendo");
   const feitas = tarefas.filter((t) => t.situacao === "feita");
   const canceladas = tarefas.filter((t) => t.situacao === "cancelada");
@@ -89,10 +85,9 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
           )}
 
           <Cartao>
-            <Subtitulo>
-              Tarefas <span className="font-normal text-apagado">· {abertas.length} abertas, {feitas.length} feitas</span>
+            <Subtitulo acao={<NovaTarefa projeto={p.slug} acao={criarTarefa} pequeno />}>
+              Tarefas <span className="font-normal text-suave">· {abertas.length} abertas, {feitas.length} feitas</span>
             </Subtitulo>
-            <NovaTarefa projeto={p.slug} acao={criarTarefa} />
             <div className="mt-4">
               {abertas.length ? (
                 <ul className="-mx-2">
@@ -167,68 +162,14 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
         <div className="space-y-6">
           <Cartao>
             <Subtitulo>Onde está</Subtitulo>
-            {vinculos.length ? (
-              <ul className="space-y-2">
-                {vinculos.map((v) => (
-                  <li key={v.id} className="flex items-center gap-3">
-                    <LogoServico provedor={v.provedor} tamanho={30} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-texto">{v.nome || v.recurso_id}</span>
-                      <span className="block truncate text-xs text-apagado">
-                        {nomeDoServico[v.provedor]}
-                        {v.provedor === "github" && (
-                          <>
-                            {" · "}
-                            <a
-                              href={`https://github.com/${v.recurso_id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="hover:text-texto"
-                            >
-                              {v.recurso_id}
-                            </a>
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    <form action={desvincular}>
-                      <input type="hidden" name="provedor" value={v.provedor} />
-                      <input type="hidden" name="recurso" value={v.recurso_id} />
-                      <Confirmar pergunta={`Desligar ${v.nome || v.recurso_id} deste projeto?`} className={botaoPequeno}>
-                        <Unlink className="size-3" />
-                        <span className="sr-only">Desligar</span>
-                      </Confirmar>
-                    </form>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Vazio>Nada ligado. Use as telas de Repositórios e Hospedagem, ou ligue abaixo.</Vazio>
-            )}
-            <details className="pn-sanfona mt-4">
-              <summary className="cursor-pointer text-xs text-suave hover:text-texto">Ligar à mão</summary>
-              <form action={vincular} className="mt-2 grid gap-2">
-                <input type="hidden" name="projeto" value={p.slug} />
-                <select name="provedor" className={campo} aria-label="Serviço">
-                  {PROVEDORES.map((s) => (
-                    <option key={s} value={s}>
-                      {nomeDoServico[s]}
-                    </option>
-                  ))}
-                </select>
-                <input name="recurso" required maxLength={200} placeholder='Id ("dono/repo" no GitHub)' className={campo} />
-                <input name="nome" maxLength={200} placeholder="Nome para mostrar" className={campo} />
-                <button type="submit" className={botaoSecundario}>
-                  Ligar
-                </button>
-              </form>
-            </details>
+            <OndeEsta slug={p.slug} siteUrl={p.site_url} hospedagem={hospedagem} vinculos={vinculos} />
           </Cartao>
 
           <Cartao>
             <details className="pn-sanfona">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
                 <Pencil className="size-4" /> Editar projeto
+                <ChevronDown aria-hidden className="pn-seta-sanfona ml-auto size-4 text-suave" />
               </summary>
               <FormAcao acao={salvarProjeto} className="mt-4 grid gap-3">
                 <input type="hidden" name="_projeto" value={p.slug} />
@@ -237,16 +178,12 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
                   <input name="nome" defaultValue={p.nome} required maxLength={80} className={campo} />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <label>
-                    <span className={rotulo}>Situação</span>
-                    <select name="situacao" defaultValue={p.situacao} className={campo}>
-                      {SITUACOES.map((s) => (
-                        <option key={s} value={s}>
-                          {rotulos.situacao[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Escolha
+                    name="situacao"
+                    rotulo="Situação"
+                    defaultValue={p.situacao}
+                    opcoes={SITUACOES.map((s) => ({ valor: s, rotulo: rotulos.situacao[s] }))}
+                  />
                   <label>
                     <span className={rotulo}>Progresso (%)</span>
                     <input type="number" name="progresso" min={0} max={100} defaultValue={p.progresso} className={campo} />
@@ -257,16 +194,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
                   <input name="proximo_passo" defaultValue={p.proximo_passo} maxLength={400} className={campo} />
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  <label>
-                    <span className={rotulo}>Tipo</span>
-                    <select name="tipo" defaultValue={p.tipo} className={campo}>
-                      {TIPOS.map((s) => (
-                        <option key={s} value={s}>
-                          {rotulos.tipo[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <Escolha name="tipo" rotulo="Tipo" defaultValue={p.tipo} opcoes={TIPOS.map((s) => ({ valor: s, rotulo: rotulos.tipo[s] }))} />
                   <label>
                     <span className={rotulo}>Cliente</span>
                     <input name="cliente" defaultValue={p.cliente} maxLength={80} className={campo} />
@@ -325,9 +253,13 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
           </Cartao>
 
           <Cartao>
-            <details className="pn-sanfona" open={p.portfolio}>
+            <details className="pn-sanfona">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
                 <Eye className="size-4" /> Portfólio público
+                <span className={`ml-auto text-xs font-normal ${p.portfolio ? "text-emerald-300" : "text-apagado"}`}>
+                  {p.portfolio ? "Aparece no site" : "Escondido"}
+                </span>
+                <ChevronDown aria-hidden className="pn-seta-sanfona size-4 text-suave" />
               </summary>
               <p className="mt-2 text-xs text-suave">
                 Ligado, o projeto aparece em zionbernardo.vercel.app com o resumo, a descrição, as funcionalidades, as
@@ -335,14 +267,12 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
               </p>
               <FormAcao acao={salvarPortfolio} className="mt-4 grid gap-3">
                 <input type="hidden" name="_projeto" value={p.slug} />
-                <label className="flex items-center gap-3 text-sm">
-                  <input type="checkbox" name="portfolio" defaultChecked={p.portfolio} className="size-4 accent-violet-500" />
+                <Chave name="portfolio" defaultChecked={p.portfolio}>
                   Mostrar no portfólio
-                </label>
-                <label className="flex items-center gap-3 text-sm">
-                  <input type="checkbox" name="destaque" defaultChecked={p.destaque} className="size-4 accent-violet-500" />
+                </Chave>
+                <Chave name="destaque" defaultChecked={p.destaque}>
                   Card grande (destaque)
-                </label>
+                </Chave>
                 <label>
                   <span className={rotulo}>Ordem (menor aparece antes)</span>
                   <input type="number" name="portfolio_ordem" defaultValue={p.portfolio_ordem} min={0} max={10000} className={campo} />
