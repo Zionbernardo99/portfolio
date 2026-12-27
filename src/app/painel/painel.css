@@ -1,0 +1,334 @@
+/*
+ * Movimento do painel. Tempos e curvas das receitas do transitions.dev
+ * (abrir ~250 ms, fechar ~150 ms), nas cores do painel. Só transform,
+ * translate, scale e opacity, para não pesar.
+ */
+.painel {
+  --pn-saida: cubic-bezier(0.22, 1, 0.36, 1);
+  --pn-mola: cubic-bezier(0.34, 1.36, 0.64, 1);
+  interpolate-size: allow-keywords;
+}
+
+/* ── Troca de tela: o conteúdo novo sobe de leve, em cascata ─────────── */
+@keyframes pn-entrar {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+.pn-conteudo > * {
+  animation: pn-entrar 320ms var(--pn-saida) both;
+}
+.pn-conteudo > :nth-child(2) { animation-delay: 40ms; }
+.pn-conteudo > :nth-child(3) { animation-delay: 80ms; }
+.pn-conteudo > :nth-child(4) { animation-delay: 120ms; }
+.pn-conteudo > :nth-child(5) { animation-delay: 160ms; }
+.pn-conteudo > :nth-child(n + 6) { animation-delay: 200ms; }
+
+/* Troca de filtro: o conteúdo novo entra sem esperar a cascata. */
+.pn-troca,
+.pn-conteudo > .pn-troca {
+  animation: pn-entrar 250ms var(--pn-saida) both;
+  animation-delay: 0ms;
+}
+
+/* ── Esqueleto enquanto a tela carrega ───────────────────────────────── */
+@keyframes pn-aparecer {
+  from { opacity: 0; }
+}
+@keyframes pn-pulsar {
+  50% { opacity: 0.45; }
+}
+/* Espera um instante antes de aparecer: tela que chega rápido não pisca. */
+.pn-esqueleto {
+  animation: pn-aparecer 200ms ease-out 120ms both;
+}
+.pn-esqueleto .pn-osso {
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.075);
+  animation: pn-pulsar 1.1s ease-in-out infinite;
+}
+
+/* ── Menu lateral: destaque que desliza até o item escolhido ─────────── */
+.pn-pilula {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  border-radius: 0.75rem;
+  background: rgb(255 255 255 / 0.07);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  pointer-events: none;
+  transition:
+    translate 250ms var(--pn-saida),
+    height 250ms var(--pn-saida),
+    opacity 150ms ease-out;
+}
+.pn-pilula::before {
+  content: "";
+  position: absolute;
+  left: -0.5rem;
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(var(--color-violeta), var(--color-ciano));
+}
+
+/* Filtros: a mesma ideia, deslizando para o lado. */
+.pn-pilula-aba {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+  pointer-events: none;
+  transition:
+    translate 250ms var(--pn-saida),
+    width 250ms var(--pn-saida),
+    height 250ms var(--pn-saida),
+    opacity 150ms ease-out;
+}
+
+/* Item que está abrindo: o ícone pulsa até a tela chegar. */
+@keyframes pn-carregando {
+  50% { opacity: 0.35; scale: 0.85; }
+}
+.pn-abrindo {
+  animation: pn-carregando 700ms ease-in-out infinite;
+}
+
+/* Número do menu: pula de leve quando muda. */
+@keyframes pn-numero {
+  from { opacity: 0; scale: 0.6; }
+}
+.pn-numero {
+  animation: pn-numero 400ms var(--pn-mola) both;
+}
+
+/* ── Gaveta do menu no celular ───────────────────────────────────────── */
+.pn-gaveta-fundo {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms var(--pn-saida);
+}
+.pn-gaveta-painel {
+  translate: calc(100% + 16px) 0;
+  visibility: hidden;
+  transition:
+    translate 250ms var(--pn-saida),
+    visibility 0s linear 250ms;
+}
+.pn-gaveta[data-aberta="true"] .pn-gaveta-fundo {
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 400ms;
+}
+.pn-gaveta[data-aberta="true"] .pn-gaveta-painel {
+  translate: 0 0;
+  visibility: visible;
+  transition:
+    translate 400ms var(--pn-saida),
+    visibility 0s;
+}
+
+/* ── Botões: afundam ao apertar e voltam com mola ────────────────────── */
+.pn-apertar {
+  transition:
+    scale 150ms var(--pn-saida),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    opacity 200ms ease;
+}
+.pn-apertar:active:not(:disabled) {
+  scale: 0.97;
+  transition-duration: 80ms, 120ms, 120ms, 120ms, 120ms;
+}
+
+/* Botão esperando: o texto some e o giro entra, sem mudar a largura. */
+.pn-carregar { position: relative; }
+.pn-carregar-texto,
+.pn-carregar-giro {
+  transition:
+    opacity 200ms ease-in-out,
+    scale 200ms ease-in-out;
+}
+.pn-carregar-giro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  scale: 0.6;
+}
+.pn-carregar[aria-busy="true"] .pn-carregar-texto { opacity: 0; scale: 0.6; }
+.pn-carregar[aria-busy="true"] .pn-carregar-giro { opacity: 1; scale: 1; }
+@keyframes pn-girar { to { rotate: 360deg; } }
+.pn-carregar-giro svg { animation: pn-girar 700ms linear infinite; }
+
+/* ── Avisos do formulário (salvo, erro) ──────────────────────────────── */
+@keyframes pn-aviso {
+  from { opacity: 0; translate: 0 4px; }
+}
+@keyframes pn-tremer {
+  20% { translate: -6px 0; }
+  40% { translate: 5px 0; }
+  60% { translate: -3px 0; }
+  80% { translate: 2px 0; }
+}
+.pn-aviso {
+  animation: pn-aviso 250ms var(--pn-saida) both;
+  transition: opacity 150ms ease-out, translate 150ms ease-out;
+}
+.pn-aviso[data-saindo="true"] { opacity: 0; translate: 0 -2px; }
+.pn-aviso-erro {
+  animation:
+    pn-aviso 250ms var(--pn-saida) both,
+    pn-tremer 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 60ms;
+}
+
+/* ── Tarefas ─────────────────────────────────────────────────────────── */
+/* Linha que entra na lista sobe de leve; linha nova pisca uma vez. */
+.pn-linha {
+  transition:
+    opacity 250ms var(--pn-saida),
+    translate 250ms var(--pn-saida),
+    background-color 200ms ease,
+    border-color 200ms ease;
+}
+@starting-style {
+  .pn-linha { opacity: 0; translate: 0 -4px; }
+}
+@keyframes pn-nova {
+  from { background-color: rgb(139 92 246 / 0.14); }
+}
+.pn-linha[data-nova] { animation: pn-nova 1.4s ease-out; }
+/* Enquanto a ação roda, a linha responde na hora. */
+.pn-linha:has([data-excluindo="true"]) { opacity: 0.35; translate: 4px 0; }
+.pn-linha:has([aria-busy="true"]:not([data-excluindo])) { opacity: 0.75; }
+
+/* Bolinha de concluir: enche e desenha o ✓ assim que clica. */
+.pn-check svg path,
+.pn-check svg polyline {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 0;
+}
+.pn-check[data-marcando="true"] {
+  border-color: rgb(52 211 153 / 0.6);
+  background: rgb(52 211 153 / 0.2);
+  color: rgb(110 231 183);
+  scale: 1.1;
+}
+@keyframes pn-tracar {
+  from { stroke-dashoffset: 24; }
+}
+.pn-check[data-marcando="true"] svg path,
+.pn-check[data-marcando="true"] svg polyline {
+  animation: pn-tracar 300ms var(--pn-saida) both;
+}
+.pn-check {
+  transition:
+    scale 250ms var(--pn-mola),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease;
+}
+
+/* Sanfona do "Editar": abre medindo a altura real (Chrome e Edge). */
+.pn-sanfona::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  opacity: 0;
+  transition:
+    block-size 250ms var(--pn-saida),
+    opacity 200ms ease,
+    content-visibility 250ms allow-discrete;
+}
+.pn-sanfona[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+
+/* ── Barras de progresso enchem ao aparecer ──────────────────────────── */
+.pn-barra {
+  transform-origin: left center;
+  transition: scale 700ms var(--pn-saida);
+}
+@starting-style {
+  .pn-barra { scale: 0 1; }
+}
+
+/* ── Cartões que levam a outra tela sobem de leve ────────────────────── */
+.pn-cartao {
+  transition:
+    translate 200ms var(--pn-saida),
+    scale 150ms var(--pn-saida),
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pn-cartao:hover {
+    translate: 0 -2px;
+    box-shadow: 0 12px 30px -16px rgb(139 92 246 / 0.45);
+  }
+}
+.pn-cartao:active { scale: 0.99; transition-duration: 200ms, 80ms, 200ms, 200ms, 200ms; }
+
+/* ── Janela de confirmação ───────────────────────────────────────────── */
+.pn-janela {
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity 150ms var(--pn-saida),
+    scale 150ms var(--pn-saida),
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+.pn-janela::backdrop {
+  background: rgb(0 0 0 / 0);
+  transition:
+    background-color 150ms ease-out,
+    overlay 150ms allow-discrete,
+    display 150ms allow-discrete;
+}
+.pn-janela[open] {
+  opacity: 1;
+  scale: 1;
+  transition-duration: 250ms;
+}
+.pn-janela[open]::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  transition-duration: 250ms;
+}
+@starting-style {
+  .pn-janela[open] { opacity: 0; scale: 0.96; }
+  .pn-janela[open]::backdrop { background: rgb(0 0 0 / 0); }
+}
+
+/* ── Quem prefere menos movimento vê tudo pronto, parado ─────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .painel *,
+  .painel *::before,
+  .painel *::after,
+  .painel ::details-content,
+  .pn-janela,
+  .pn-janela::backdrop {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+  .pn-conteudo > *,
+  .pn-troca,
+  .pn-esqueleto,
+  .pn-numero,
+  .pn-aviso,
+  .pn-linha[data-nova] {
+    animation: none !important;
+  }
+  .pn-apertar:active:not(:disabled),
+  .pn-cartao:active,
+  .pn-check[data-marcando="true"] { scale: none; }
+  .pn-cartao:hover { translate: none; }
+  /* O giro e o pulso continuam: são o próprio sinal de que está carregando. */
+}

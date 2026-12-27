@@ -14,7 +14,7 @@ export default async function Conector() {
     <>
       <Titulo sub="Com ele, qualquer conversa sua com o Claude lê e atualiza este painel.">Conector do Claude</Titulo>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Cartao>
             <Subtitulo>Como ligar (uma vez só)</Subtitulo>
@@ -45,7 +45,7 @@ export default async function Conector() {
 
           <Cartao>
             <Subtitulo>O que ele consegue fazer ({FERRAMENTAS.length})</Subtitulo>
-            <ul className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
               {FERRAMENTAS.map((f) => (
                 <li key={f.nome} className="text-sm">
                   <span className="text-texto">{f.titulo}</span>

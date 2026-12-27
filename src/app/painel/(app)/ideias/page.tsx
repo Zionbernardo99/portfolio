@@ -13,7 +13,7 @@ export default async function Ideias() {
   const outras = ideias.filter((i) => !abertas.includes(i));
 
   const Item = ({ i }: { i: (typeof ideias)[number] }) => (
-    <li className="flex flex-wrap items-start gap-3 rounded-xl border border-borda bg-white/[0.02] p-4">
+    <li className="pn-linha flex flex-wrap items-start gap-3 rounded-xl border border-borda bg-white/[0.02] p-4">
       <div className="min-w-0 flex-1">
         <p className="text-texto">
           <span className="mr-1.5 font-mono text-xs text-apagado">#{i.numero}</span>
@@ -90,7 +90,7 @@ export default async function Ideias() {
       )}
 
       {outras.length > 0 && (
-        <details className="mt-8">
+        <details className="pn-sanfona mt-8">
           <summary className="cursor-pointer text-sm text-suave hover:text-texto">Viraram projeto ou descartadas ({outras.length})</summary>
           <ul className="mt-3 space-y-3">
             {outras.map((i) => (

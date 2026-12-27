@@ -35,7 +35,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       )}
       <span className="flex-1 truncate text-sm text-suave">{sessao.login}</span>
       <form action="/api/painel/sair" method="post">
-        <button type="submit" className="grid size-8 place-items-center rounded-lg text-suave hover:bg-white/[0.06] hover:text-texto" aria-label="Sair" title="Sair">
+        <button type="submit" className="pn-apertar grid size-8 place-items-center rounded-lg text-suave hover:bg-white/[0.06] hover:text-texto" aria-label="Sair" title="Sair">
           <LogOut className="size-4" />
         </button>
       </form>
@@ -45,7 +45,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     <div className="lg:flex">
       <Navegacao itens={itens} rodape={rodape} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-10">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="pn-conteudo mx-auto max-w-6xl">{children}</div>
       </main>
     </div>
   );

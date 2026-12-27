@@ -31,7 +31,7 @@ export default async function Resumos() {
     <>
       <Titulo sub={`Semana de ${br(semana.semana)} a ${br(mais(semana.semana, 6))}`}>Resumo semanal</Titulo>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           <Cartao>
             <Subtitulo>Esta semana até agora</Subtitulo>
@@ -101,7 +101,7 @@ export default async function Resumos() {
             </p>
           </Cartao>
           <Cartao>
-            <details>
+            <details className="pn-sanfona">
               <summary className="cursor-pointer font-display font-semibold">{atual ? "Editar o resumo desta semana" : "Escrever eu mesmo"}</summary>
               <FormAcao acao={salvarResumo} className="mt-4 grid gap-3">
                 <input type="hidden" name="semana" value={semana.semana} />

@@ -54,7 +54,7 @@ export default async function Infraestrutura() {
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {leituras.map(([prov, l]) => (
-          <a key={prov} href={`#${prov}`} className="flex items-center gap-3 rounded-2xl border border-borda bg-superficie/80 p-3 hover:border-white/15">
+          <a key={prov} href={`#${prov}`} className="pn-cartao flex items-center gap-3 rounded-2xl border border-borda bg-superficie/80 p-3 hover:border-white/15">
             <LogoServico provedor={prov} tamanho={34} />
             <span>
               <span className="block text-sm font-medium">{nomeDoServico[prov]}</span>

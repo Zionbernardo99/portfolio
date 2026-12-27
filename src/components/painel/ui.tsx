@@ -86,7 +86,7 @@ export function Progresso({ valor, fino = false }: { valor: number; fino?: boole
         aria-valuemin={0}
         aria-valuemax={100}
       >
-        <div className="h-full rounded-full bg-gradient-to-r from-violeta to-ciano" style={{ width: `${valor}%` }} />
+        <div className="pn-barra h-full w-full rounded-full bg-gradient-to-r from-violeta to-ciano" style={{ scale: `${valor / 100} 1` }} />
       </div>
       <span className="w-9 text-right font-mono text-xs text-suave">{valor}%</span>
     </div>
@@ -148,8 +148,8 @@ export const campoBase =
 export const campo = `w-full ${campoBase}`;
 export const rotulo = "mb-1 block text-xs font-medium text-suave";
 export const botao =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violeta to-ciano px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-violeta to-ciano px-4 py-2 text-sm font-semibold text-white pn-apertar hover:opacity-90 disabled:opacity-50";
 export const botaoSecundario =
-  "inline-flex items-center justify-center gap-2 rounded-xl border border-borda bg-white/[0.03] px-3 py-2 text-sm font-medium text-texto transition hover:bg-white/[0.07] disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl border border-borda bg-white/[0.03] px-3 py-2 text-sm font-medium text-texto pn-apertar hover:bg-white/[0.07] disabled:opacity-50";
 export const botaoPequeno =
-  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-borda bg-white/[0.03] px-2.5 py-1 text-xs font-medium text-suave transition hover:bg-white/[0.08] hover:text-texto";
+  "inline-flex items-center justify-center gap-1.5 rounded-lg border border-borda bg-white/[0.03] px-3 py-1.5 sm:px-2.5 sm:py-1 text-xs font-medium text-suave pn-apertar hover:bg-white/[0.08] hover:text-texto";

@@ -14,7 +14,7 @@ export function sql() {
     const local = /@(localhost|127\.0\.0\.1)[:/]|host=\//.test(config.bancoUrl);
     global.__painelSql = postgres(config.bancoUrl, {
       prepare: false,
-      max: 3,
+      max: 6,
       idle_timeout: 20,
       connect_timeout: 10,
       ssl: local ? false : "require",

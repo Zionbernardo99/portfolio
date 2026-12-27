@@ -45,12 +45,12 @@ export default async function VisaoGeral() {
         <Numero valor={n.ideias_novas} texto="ideias novas" icone={<Lightbulb className="size-5" />} tom="text-amber-300" />
       </div>
 
-      <div className="mt-8 grid gap-8 xl:grid-cols-[1fr_360px]">
+      <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-8">
           <section>
             <Subtitulo acao={<LinkTexto href="/painel/projetos">Todos os projetos</LinkTexto>}>Em andamento</Subtitulo>
             {ativos.length ? (
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {ativos.map((p) => (
                   <CartaoProjeto key={p.id} p={p} />
                 ))}
@@ -61,7 +61,7 @@ export default async function VisaoGeral() {
           </section>
           <section>
             <Subtitulo>No ar</Subtitulo>
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {noAr.map((p) => (
                 <CartaoProjeto key={p.id} p={p} />
               ))}
@@ -107,7 +107,7 @@ export default async function VisaoGeral() {
               </Vazio>
             )}
           </Cartao>
-          <p className="text-center text-xs text-apagado">
+          <p className="text-center text-xs text-suave">
             <Link href="/" className="hover:text-texto">
               Abrir o portfólio público
             </Link>

@@ -79,7 +79,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
         </div>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
           {p.proximo_passo && (
             <Cartao className="border-violeta/30 bg-violeta/[0.06]">
@@ -105,7 +105,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
               )}
             </div>
             {feitas.length > 0 && (
-              <details className="mt-4" open={abertas.length === 0}>
+              <details className="pn-sanfona mt-4" open={abertas.length === 0}>
                 <summary className="cursor-pointer text-sm text-suave hover:text-texto">Feitas ({feitas.length})</summary>
                 <ul className="-mx-2 mt-2">
                   {feitas.map((t) => (
@@ -115,7 +115,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
               </details>
             )}
             {canceladas.length > 0 && (
-              <details className="mt-2">
+              <details className="pn-sanfona mt-2">
                 <summary className="cursor-pointer text-sm text-suave hover:text-texto">Canceladas ({canceladas.length})</summary>
                 <ul className="-mx-2 mt-2">
                   {canceladas.map((t) => (
@@ -205,7 +205,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
             ) : (
               <Vazio>Nada ligado. Use as telas de Repositórios e Hospedagem, ou ligue abaixo.</Vazio>
             )}
-            <details className="mt-4">
+            <details className="pn-sanfona mt-4">
               <summary className="cursor-pointer text-xs text-suave hover:text-texto">Ligar à mão</summary>
               <form action={vincular} className="mt-2 grid gap-2">
                 <input type="hidden" name="projeto" value={p.slug} />
@@ -226,7 +226,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
           </Cartao>
 
           <Cartao>
-            <details>
+            <details className="pn-sanfona">
               <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
                 <Pencil className="size-4" /> Editar projeto
               </summary>
@@ -325,7 +325,7 @@ export default async function PaginaProjeto({ params }: { params: Promise<{ slug
           </Cartao>
 
           <Cartao>
-            <details open={p.portfolio}>
+            <details className="pn-sanfona" open={p.portfolio}>
               <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
                 <Eye className="size-4" /> Portfólio público
               </summary>

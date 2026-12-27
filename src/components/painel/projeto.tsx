@@ -9,7 +9,7 @@ export function CartaoProjeto({ p }: { p: ProjetoResumo }) {
   return (
     <Link
       href={`/painel/projetos/${p.slug}`}
-      className="group flex flex-col gap-4 rounded-2xl border border-borda bg-superficie/80 p-5 transition hover:border-violeta/40 hover:bg-white/[0.03]"
+      className="pn-cartao group flex flex-col gap-4 rounded-2xl border border-borda bg-superficie/80 p-5 hover:border-violeta/40 hover:bg-white/[0.03]"
     >
       <div className="flex items-start gap-3">
         <LogoProjeto logo={p.logo} nome={p.nome} tamanho={44} />

@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Check, Circle, CircleDot, Pencil, Trash2, Undo2 } from "lucide-react";
+import { Circle, CircleDot, Pencil, Trash2, Undo2 } from "lucide-react";
 import { editarTarefa, excluirTarefa, mudarTarefa } from "@/app/painel/acoes";
 import { PRIORIDADES, rotulos, SITUACOES_TAREFA, type Tarefa } from "@/painel/dados";
-import { Confirmar, Enviar, FormAcao } from "./cliente";
+import { BotaoAcao, BotaoConcluir, Confirmar, Enviar, FormAcao } from "./cliente";
 import { LogoProjeto } from "./logo";
 import { botao, botaoPequeno, campo, campoBase, dataCurta, hojeIso, Prioridade, quando, rotulo } from "./ui";
 
@@ -12,27 +12,24 @@ function Autor({ quem }: { quem: "zion" | "claude" }) {
   );
 }
 
+/** Mexida nos últimos 20 segundos. */
+const recente = (d: Date | string) => Date.now() - new Date(d).getTime() < 20_000;
+
 export function LinhaTarefa({ t, mostrarProjeto = false }: { t: Tarefa; mostrarProjeto?: boolean }) {
   const aberta = t.situacao === "a_fazer" || t.situacao === "fazendo";
   const atrasada = aberta && t.prazo !== null && t.prazo < hojeIso();
+  // Criada ou mexida agora há pouco (por você ou pelo Claude): pisca uma vez.
+  const nova = recente(t.feita_em ?? t.criado_em);
   return (
-    <li className="group relative rounded-xl border border-transparent px-2 py-2.5 hover:border-borda hover:bg-white/[0.02]">
+    <li
+      className="pn-linha group relative rounded-xl border border-transparent px-2 py-2.5 hover:border-borda hover:bg-white/[0.02]"
+      data-nova={nova ? "" : undefined}
+    >
       <div className="flex items-start gap-3">
         <form action={mudarTarefa}>
           <input type="hidden" name="_tarefa" value={t.id} />
           <input type="hidden" name="situacao" value={aberta ? "feita" : "a_fazer"} />
-          <button
-            type="submit"
-            className={`mt-0.5 grid size-5 place-items-center rounded-full border transition ${
-              t.situacao === "feita"
-                ? "border-emerald-400/60 bg-emerald-400/20 text-emerald-300"
-                : "border-zinc-500 text-transparent hover:border-emerald-400 hover:text-emerald-300"
-            }`}
-            title={aberta ? "Marcar como feita" : "Reabrir"}
-            aria-label={aberta ? `Marcar "${t.titulo}" como feita` : `Reabrir "${t.titulo}"`}
-          >
-            <Check className="size-3" />
-          </button>
+          <BotaoConcluir aberta={aberta} feita={t.situacao === "feita"} titulo={t.titulo} />
         </form>
 
         <div className="min-w-0 flex-1">
@@ -78,18 +75,18 @@ export function LinhaTarefa({ t, mostrarProjeto = false }: { t: Tarefa; mostrarP
             <form action={mudarTarefa}>
               <input type="hidden" name="_tarefa" value={t.id} />
               <input type="hidden" name="situacao" value="fazendo" />
-              <button type="submit" className={botaoPequeno} title="Comecei">
+              <BotaoAcao className={botaoPequeno} title="Comecei">
                 <Circle className="size-3" /> Fazendo
-              </button>
+              </BotaoAcao>
             </form>
           )}
           {t.situacao === "cancelada" && (
             <form action={mudarTarefa}>
               <input type="hidden" name="_tarefa" value={t.id} />
               <input type="hidden" name="situacao" value="a_fazer" />
-              <button type="submit" className={botaoPequeno} title="Reabrir">
+              <BotaoAcao className={botaoPequeno} title="Reabrir">
                 <Undo2 className="size-3" />
-              </button>
+              </BotaoAcao>
             </form>
           )}
           <form action={excluirTarefa}>
@@ -102,11 +99,11 @@ export function LinhaTarefa({ t, mostrarProjeto = false }: { t: Tarefa; mostrarP
         </div>
       </div>
 
-      <details className="ml-8 mt-1">
+      <details className="pn-sanfona ml-8 mt-1">
         <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] text-apagado hover:text-texto">
           <Pencil className="size-3" /> Editar
         </summary>
-        <FormAcao acao={editarTarefa} className="mt-2 grid gap-2 sm:grid-cols-2">
+        <FormAcao acao={editarTarefa} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
           <input type="hidden" name="_tarefa" value={t.id} />
           <label className="sm:col-span-2">
             <span className={rotulo}>Tarefa</span>
