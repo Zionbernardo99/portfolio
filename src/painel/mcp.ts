@@ -26,6 +26,7 @@ Regras:
 - Não invente progresso, datas nem tarefas que o Zion não falou ou que você não fez.
 - Excluir só quando o Zion pedir; prefira cancelar a tarefa ou arquivar o projeto.
 - Os campos do portfólio (portfolio, destaque, capa, imagens, funcionalidades e descrição de projeto com portfolio ligado) aparecem no site público: só mude quando o Zion pedir, e nunca coloque dados pessoais, senhas, chaves, endereço ou telefone.
+- Projeto do tipo "trabalho" roda na estrutura da empresa onde o Zion trabalha: não ligue repositório, hospedagem nem banco a ele.
 - Datas no formato AAAA-MM-DD, no fuso de Florianópolis.`;
 
 type Ferramenta = {

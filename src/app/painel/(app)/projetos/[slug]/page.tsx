@@ -267,7 +267,7 @@ export default async function PaginaProjeto({
         <div className="space-y-6">
           <Cartao>
             <Subtitulo>Onde está</Subtitulo>
-            <OndeEsta slug={p.slug} siteUrl={p.site_url} hospedagem={hospedagem} vinculos={vinculos} />
+            <OndeEsta slug={p.slug} tipo={p.tipo} siteUrl={p.site_url} hospedagem={hospedagem} vinculos={vinculos} />
           </Cartao>
 
 

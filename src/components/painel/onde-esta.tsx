@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowUpRight, Database, Globe, Link2, Unlink } from "lucide-react";
+import { ArrowUpRight, Building2, Database, Globe, Link2, Unlink } from "lucide-react";
 import { desvincular, vincular } from "@/app/painel/acoes";
 import { Confirmar } from "./cliente";
 import { Escolha } from "./campos";
@@ -87,11 +87,13 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
 /** "Onde está": código, site e hospedagem, banco de dados. */
 export function OndeEsta({
   slug,
+  tipo,
   siteUrl,
   hospedagem,
   vinculos,
 }: {
   slug: string;
+  tipo?: string;
   siteUrl: string;
   hospedagem: Hospedagem | null;
   vinculos: Vinculo[];
@@ -101,6 +103,37 @@ export function OndeEsta({
   const hosp = de("vercel", "netlify", "cloudflare");
   const bancos = de("supabase", "neon");
   const host = siteUrl ? siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "") : "";
+
+  // Projeto do trabalho roda na estrutura da empresa: nada de hospedagem ou banco aqui.
+  if (tipo === "trabalho" && !hosp.length && !bancos.length) {
+    return (
+      <div className="space-y-4">
+        {siteUrl && (
+          <Grupo titulo="Site">
+            <Linha
+              logo={
+                <span className="grid size-[30px] shrink-0 place-items-center rounded-[28%] border border-borda bg-white/[0.04] text-suave">
+                  <Globe className="size-4" />
+                </span>
+              }
+              nome={host}
+              detalhe="Site no ar"
+              href={siteUrl}
+            />
+          </Grupo>
+        )}
+        <div className="flex gap-3 rounded-xl border border-borda bg-white/[0.02] p-3">
+          <span className="grid size-[30px] shrink-0 place-items-center rounded-[28%] bg-white/[0.04] text-suave">
+            <Building2 className="size-4" />
+          </span>
+          <p className="text-xs leading-relaxed text-suave">
+            <span className="block text-sm font-medium text-texto">Projeto do trabalho</span>
+            O código, a hospedagem e o banco ficam na estrutura da empresa, por isso não aparecem aqui.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
