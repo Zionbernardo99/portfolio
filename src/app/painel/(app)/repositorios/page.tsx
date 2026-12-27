@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Lock, Plus } from "lucide-react";
 import { atualizarServicos, projetoDoRepo } from "@/app/painel/acoes";
 import { Enviar } from "@/components/painel/cliente";
@@ -32,6 +33,26 @@ const corLinguagem: Record<string, string> = {
   Astro: "#ff5a03",
 };
 
+// O cartão inteiro vira link (o ::after cobre o cartão); botões ficam por cima.
+const linkCartao =
+  "after:absolute after:inset-0 after:z-[1] after:rounded-2xl after:content-[''] outline-none focus-visible:after:ring-2 focus-visible:after:ring-violet-400/60";
+const porCima = "relative z-[2]";
+
+function NoGithub({ id }: { id: string }) {
+  return (
+    <a
+      href={`https://github.com/${id}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Abrir no GitHub"
+      aria-label={`Abrir ${id} no GitHub`}
+      className={`${porCima} shrink-0 rounded-[28%] opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-violet-400/60`}
+    >
+      <LogoServico provedor="github" tamanho={24} />
+    </a>
+  );
+}
+
 const grade = "grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3";
 
 export default async function Repositorios() {
@@ -59,16 +80,25 @@ export default async function Repositorios() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-2">
-              <a href={r.painelUrl} target="_blank" rel="noopener noreferrer" className="truncate font-display font-semibold text-texto hover:underline">
-                {r.nome}
-              </a>
+              {l ? (
+                <Link href={`/painel/projetos/${l.projeto.slug}`} title={`Ver ${l.projeto.nome}`} className={`truncate font-display font-semibold text-texto ${linkCartao}`}>
+                  {r.nome}
+                </Link>
+              ) : (
+                <a href={r.painelUrl} target="_blank" rel="noopener noreferrer" className="truncate font-display font-semibold text-texto hover:underline">
+                  {r.nome}
+                </a>
+              )}
               {r.privado && <Lock className="size-3 shrink-0 text-apagado" aria-label="Privado" />}
             </p>
             <p className="truncate text-xs text-apagado">
               {dono} · push {quando(r.atualizadoEm)}
             </p>
           </div>
-          {r.estado && <Estado tom={r.tom}>{r.estado}</Estado>}
+          <div className="flex shrink-0 items-center gap-2">
+            {r.estado && <Estado tom={r.tom}>{r.estado}</Estado>}
+            <NoGithub id={r.id} />
+          </div>
         </div>
         <p className="line-clamp-2 min-h-10 text-sm text-suave">{r.descricao || <span className="text-apagado">Sem descrição no GitHub.</span>}</p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-borda pt-3">
@@ -82,7 +112,7 @@ export default async function Repositorios() {
               <span className="text-apagado">{r.privado ? "Privado" : "Público"}</span>
             )}
           </span>
-          <div className="flex items-center gap-2">
+          <div className={`${porCima} flex items-center gap-2`}>
             <ProjetoDoRecurso ligacao={l} provedor="github" recurso={r.id} nome={r.nome} projetos={lista} />
             {!l && (
               <form action={projetoDoRepo}>
@@ -108,11 +138,12 @@ export default async function Repositorios() {
         <LogoProjeto logo={v.projeto_logo} nome={v.projeto_nome} tamanho={40} />
       </span>
       <div className="min-w-0 flex-1">
-        <a href={`https://github.com/${v.recurso_id}`} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-sm text-texto hover:underline">
+        <Link href={`/painel/projetos/${v.projeto_slug}`} title={`Ver ${v.projeto_nome}`} className={`block truncate font-mono text-sm text-texto ${linkCartao}`}>
           {v.recurso_id}
-        </a>
+        </Link>
         <p className="truncate text-xs text-apagado">{v.projeto_nome}</p>
       </div>
+      <NoGithub id={v.recurso_id} />
     </CaixaMarca>
   );
 

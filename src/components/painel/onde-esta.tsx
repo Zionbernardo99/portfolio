@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowUpRight, Building2, Database, Globe, Link2, Unlink } from "lucide-react";
+import { ArrowUpRight, Building2, CodeXml, Database, Globe, Link2, Server, Unlink, type LucideIcon } from "lucide-react";
 import { desvincular, vincular } from "@/app/painel/acoes";
 import { Confirmar } from "./cliente";
 import { Escolha } from "./campos";
@@ -75,10 +75,13 @@ function Desligar({ v }: { v: Vinculo }) {
   );
 }
 
-function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+function Grupo({ titulo, icone: Icone, children }: { titulo: string; icone: LucideIcon; children: ReactNode }) {
   return (
     <div>
-      <p className="mb-1.5 text-xs font-medium text-suave">{titulo}</p>
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-suave">
+        <Icone aria-hidden className="size-3.5 shrink-0 text-apagado" />
+        {titulo}
+      </p>
       <ul className="space-y-1.5">{children}</ul>
     </div>
   );
@@ -109,7 +112,7 @@ export function OndeEsta({
     return (
       <div className="space-y-4">
         {siteUrl && (
-          <Grupo titulo="Site">
+          <Grupo titulo="Site" icone={Globe}>
             <Linha
               logo={
                 <span className="grid size-[30px] shrink-0 place-items-center rounded-[28%] border border-borda bg-white/[0.04] text-suave">
@@ -137,7 +140,7 @@ export function OndeEsta({
 
   return (
     <div className="space-y-4">
-      <Grupo titulo="Código">
+      <Grupo titulo="Código" icone={CodeXml}>
         {codigo.length ? (
           codigo.map((v) => (
             <Linha
@@ -154,7 +157,7 @@ export function OndeEsta({
         )}
       </Grupo>
 
-      <Grupo titulo="Site e hospedagem">
+      <Grupo titulo="Site e hospedagem" icone={Server}>
         {siteUrl ? (
           <Linha
             logo={
@@ -184,7 +187,7 @@ export function OndeEsta({
         ))}
       </Grupo>
 
-      <Grupo titulo="Banco de dados">
+      <Grupo titulo="Banco de dados" icone={Database}>
         {bancos.length ? (
           bancos.map((v) => (
             <Linha
