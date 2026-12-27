@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ListTodo } from "lucide-react";
+import { AlertTriangle, ListTodo, PowerOff } from "lucide-react";
 import { rotulos, SITUACOES, type ProjetoResumo } from "@/painel/dados";
 import { CartaoVivo } from "./cartao-vivo";
 import { corDoNome, LogoProjeto, LogoServico } from "./logo";
@@ -27,8 +27,13 @@ export function CartaoProjeto({ p }: { p: ProjetoResumo }) {
         className="pn-cartao group flex h-full flex-col gap-4 rounded-2xl border border-borda bg-superficie/80 p-5"
       >
         <div className="flex items-start gap-3 pr-8">
-          <span className="pn-vivo-logo">
-            <LogoProjeto logo={p.logo} nome={p.nome} tamanho={44} />
+          <span className="relative shrink-0">
+            <span className="pn-vivo-logo">
+              <LogoProjeto logo={p.logo} nome={p.nome} tamanho={44} />
+            </span>
+            <span aria-hidden className="pn-desligado" title="Parado">
+              <PowerOff className="size-2.5" />
+            </span>
           </span>
           <div className="min-w-0 flex-1">
             <h3 className="truncate font-display font-semibold text-texto group-hover:text-white">

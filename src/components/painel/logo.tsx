@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { iconeMarca } from "@/lib/icones";
 import type { Provedor } from "@/painel/dados";
+import { CORES_PARADO } from "./parado";
 
 /** Ícones das marcas no simpleicons.org. */
 const marcaDoServico: Record<Provedor, string> = {
@@ -46,6 +47,13 @@ const cores = ["#8b5cf6", "#22d3ee", "#f472b6", "#34d399", "#f59e0b", "#60a5fa",
 
 /** A cor das iniciais do projeto, usada quando ele não tem cor própria. */
 export const corDoNome = (nome: string) => cores[[...nome].reduce((a, c) => a + c.charCodeAt(0), 0) % cores.length];
+
+
+/** As cores de um projeto na tela: as dele, as das iniciais, ou cinza se estiver parado. */
+export function coresDoProjeto(p: { nome: string; situacao: string; cores?: string[] | null }) {
+  if (p.situacao === "pausado") return CORES_PARADO;
+  return p.cores?.length ? p.cores : [corDoNome(p.nome)];
+}
 
 /** Logo do projeto: imagem, ícone do simpleicons ("si:discord") ou as iniciais. */
 export function LogoProjeto({ logo, nome, tamanho = 40 }: { logo?: string | null; nome: string; tamanho?: number }) {

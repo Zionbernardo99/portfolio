@@ -100,18 +100,28 @@ export function seguirMouse(e: PointerEvent<HTMLElement>) {
 }
 
 /** Grupo de pendências de um projeto, recolhível e nas cores dele. */
-export function GrupoMarca({ cores, children }: { cores: string[]; children: ReactNode }) {
+export function GrupoMarca({ cores, desligado, children }: { cores: string[]; desligado?: boolean; children: ReactNode }) {
   return (
-    <details open onPointerMove={seguirMouse} style={estiloMarca(cores)} className="pn-sanfona pn-grupo pn-marca rounded-2xl border border-borda bg-superficie/80">
+    <details open onPointerMove={seguirMouse} style={estiloMarca(cores)} data-desligado={desligado || undefined} className="pn-sanfona pn-grupo pn-marca rounded-2xl border border-borda bg-superficie/80">
       {children}
     </details>
   );
 }
 
 /** Cartão qualquer nas cores da marca (ex.: repositórios). */
-export function CaixaMarca({ cores, className = "", children }: { cores: string[]; className?: string; children: ReactNode }) {
+export function CaixaMarca({
+  cores,
+  desligado,
+  className = "",
+  children,
+}: {
+  cores: string[];
+  desligado?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <li onPointerMove={seguirMouse} style={estiloMarca(cores)} className={`pn-marca rounded-2xl border border-borda bg-superficie/80 ${className}`}>
+    <li onPointerMove={seguirMouse} style={estiloMarca(cores)} data-desligado={desligado || undefined} className={`pn-marca rounded-2xl border border-borda bg-superficie/80 ${className}`}>
       {children}
     </li>
   );

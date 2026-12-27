@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Lock, Plus } from "lucide-react";
 import { atualizarServicos, projetoDoRepo } from "@/app/painel/acoes";
 import { Enviar } from "@/components/painel/cliente";
-import { corDoNome, LogoProjeto, LogoServico } from "@/components/painel/logo";
+import { corDoNome, coresDoProjeto, LogoProjeto, LogoServico } from "@/components/painel/logo";
 import { ProjetoDoRecurso, type Ligacao, type ProjetoCurto } from "@/components/painel/recurso";
 import { AvisoChave } from "@/components/painel/aviso-chave";
 import { CaixaMarca } from "@/components/painel/secao";
@@ -58,7 +58,8 @@ const grade = "grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3";
 export default async function Repositorios() {
   const [g, vinculos, projetos] = await Promise.all([lerGithub(), listarVinculos(), listarProjetos({ incluirArquivados: true })]);
   const lista: ProjetoCurto[] = projetos.map((p) => ({ slug: p.slug, nome: p.nome, logo: p.logo }));
-  const coresDe = new Map(projetos.map((p) => [p.slug, p.cores?.length ? p.cores : [corDoNome(p.nome)]]));
+  const coresDe = new Map(projetos.map((p) => [p.slug, coresDoProjeto(p)]));
+  const parados = new Set(projetos.filter((p) => p.situacao === "pausado").map((p) => p.slug));
   const ligados = vinculos.filter((v) => v.provedor === "github");
   const ligacao = (id: string): Ligacao => {
     const v = ligados.find((x) => x.recurso_id.toLowerCase() === id.toLowerCase());
@@ -73,7 +74,10 @@ export default async function Repositorios() {
     const l = ligacao(r.id);
     const [dono] = r.id.split("/");
     return (
-      <CaixaMarca cores={l ? (coresDe.get(l.projeto.slug) ?? [corDoNome(l.projeto.nome)]) : [corDoNome(r.nome)]} className="flex flex-col gap-4 p-5">
+      <CaixaMarca
+        cores={l ? (coresDe.get(l.projeto.slug) ?? [corDoNome(l.projeto.nome)]) : [corDoNome(r.nome)]}
+        desligado={!!l && parados.has(l.projeto.slug)}
+        className="flex flex-col gap-4 p-5">
         <div className="flex items-start gap-3">
           <span className="pn-vivo-logo">
             <LogoProjeto logo={l?.projeto.logo} nome={l?.projeto.nome ?? r.nome} tamanho={44} />
@@ -133,7 +137,7 @@ export default async function Repositorios() {
 
   /** Repositório que está ligado a um projeto mas que o painel não conseguiu ler. */
   const SoLigado = ({ v }: { v: (typeof ligados)[number] }) => (
-    <CaixaMarca cores={coresDe.get(v.projeto_slug) ?? [corDoNome(v.projeto_nome)]} className="flex items-center gap-3 p-4">
+    <CaixaMarca cores={coresDe.get(v.projeto_slug) ?? [corDoNome(v.projeto_nome)]} desligado={parados.has(v.projeto_slug)} className="flex items-center gap-3 p-4">
       <span className="pn-vivo-logo">
         <LogoProjeto logo={v.projeto_logo} nome={v.projeto_nome} tamanho={40} />
       </span>

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Check, ExternalLink, FolderOpen, MoreHorizontal, Pencil } from "lucide-react";
 import { mudarSituacaoProjeto } from "@/app/painel/acoes";
+import { CORES_PARADO } from "./parado";
 
 type Situacao = { valor: string; rotulo: string };
 
@@ -53,9 +54,10 @@ export function CartaoVivo({
     setAtual(situacao);
   }
 
-  const c1 = cores[0];
-  const c2 = cores[1] ?? cores[0];
-  const c3 = cores[2] ?? c2;
+  const paleta = atual === "pausado" ? CORES_PARADO : cores;
+  const c1 = paleta[0];
+  const c2 = paleta[1] ?? paleta[0];
+  const c3 = paleta[2] ?? c2;
 
   useEffect(() => {
     const m = menu.current;
@@ -130,6 +132,7 @@ export function CartaoVivo({
       onContextMenu={botaoDireito}
       onPointerMove={mover}
       data-mudando={mudando || undefined}
+      data-situacao={atual}
       style={{ "--pn-c1": c1, "--pn-c2": c2, "--pn-c3": c3 } as CSSProperties}
       className="pn-vivo relative h-full"
     >

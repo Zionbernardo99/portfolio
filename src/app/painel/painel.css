@@ -544,7 +544,7 @@
   transition: scale 350ms var(--pn-saida);
 }
 .pn-vivo .pn-barra { background-image: linear-gradient(90deg, var(--pn-c1), var(--pn-c2), var(--pn-c3)); }
-.pn-vivo-logo { display: block; transition: scale 300ms var(--pn-mola), rotate 300ms var(--pn-mola); }
+.pn-vivo-logo { display: block; transition: scale 300ms var(--pn-mola), rotate 300ms var(--pn-mola), opacity 300ms ease; }
 .pn-bolinha { background: linear-gradient(135deg, var(--pn-c1), var(--pn-c2)); }
 .pn-reticencias { opacity: 0; transition: opacity 150ms ease, background-color 120ms ease, color 120ms ease, scale 150ms var(--pn-saida); }
 .pn-vivo:hover .pn-reticencias,
@@ -565,6 +565,45 @@
 }
 .pn-vivo .pn-cartao:focus-visible { outline: none; border-color: color-mix(in srgb, var(--pn-c1) 60%, transparent); }
 .pn-vivo[data-mudando] .pn-cartao { opacity: 0.7; }
+
+/* ── Projeto parado: "sem energia" ───────────────────────────────────── */
+/* As cores viram cinza (no JS), a logo apaga e um selinho de desligado aparece. */
+.pn-desligado {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid var(--color-borda);
+  background: #16161d;
+  color: var(--color-suave);
+  opacity: 0;
+  scale: 0.5;
+  pointer-events: none;
+  transition: opacity 200ms ease, scale 250ms var(--pn-mola);
+}
+.pn-vivo[data-situacao="pausado"] .pn-desligado { opacity: 1; scale: 1; }
+.pn-vivo[data-situacao="pausado"] .pn-vivo-logo,
+.pn-marca[data-desligado] .pn-vivo-logo,
+.pn-sem-energia {
+  filter: grayscale(1) brightness(0.8);
+  opacity: 0.55;
+}
+.pn-vivo[data-situacao="pausado"] .pn-cartao { background-color: color-mix(in srgb, var(--color-superficie) 45%, transparent); }
+.pn-vivo[data-situacao="pausado"] .pn-cartao h3 { color: var(--color-suave); }
+.pn-vivo[data-situacao="pausado"] .pn-cartao p,
+.pn-marca[data-desligado] > summary p { color: var(--color-apagado); }
+.pn-vivo[data-situacao="pausado"] .pn-barra { opacity: 0.6; }
+.pn-cabecalho-projeto[data-desligado] .pn-barra { filter: grayscale(1); opacity: 0.6; }
+@media (hover: hover) and (pointer: fine) {
+  /* Sem energia: quase não reage ao mouse. */
+  .pn-vivo[data-situacao="pausado"]:hover .pn-cartao { translate: 0 -1px; }
+  .pn-vivo[data-situacao="pausado"]:hover .pn-vivo-logo,
+  .pn-marca[data-desligado]:hover .pn-vivo-logo { scale: none; rotate: none; opacity: 0.7; }
+}
 
 /* Pontinho da situação no menu. */
 .pn-situacao-ponto { background: rgb(161 161 170); }

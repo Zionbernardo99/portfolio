@@ -145,8 +145,10 @@ export default async function PaginaProjeto({
         <ArrowLeft className="size-4" /> Projetos
       </Link>
 
-      <header className="mb-8 flex flex-wrap items-start gap-4">
-        <LogoProjeto logo={p.logo} nome={p.nome} tamanho={64} />
+      <header data-desligado={p.situacao === "pausado" || undefined} className="pn-cabecalho-projeto mb-8 flex flex-wrap items-start gap-4">
+        <span className={p.situacao === "pausado" ? "pn-sem-energia" : undefined} title={p.situacao === "pausado" ? "Projeto parado" : undefined}>
+          <LogoProjeto logo={p.logo} nome={p.nome} tamanho={64} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-display text-2xl font-semibold sm:text-3xl">{p.nome}</h1>
