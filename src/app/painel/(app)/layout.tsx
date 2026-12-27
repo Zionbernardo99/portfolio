@@ -25,7 +25,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     { href: "/painel/resumos", texto: "Resumo semanal", icone: <CalendarRange className="size-4" /> },
     { href: "/painel/repositorios", texto: "Repositórios", icone: <LogoServico provedor="github" tamanho={20} /> },
     { href: "/painel/infraestrutura", texto: "Hospedagem e bancos", icone: <Server className="size-4" /> },
-    { href: "/painel/conector", texto: "Conector do Claude", icone: <Claude /> },
+    { href: "/painel/conector", texto: "Claude", icone: <Claude /> },
   ];
   const rodape = (
     <div className="flex items-center gap-3 rounded-xl border border-borda p-2.5">

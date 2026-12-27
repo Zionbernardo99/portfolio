@@ -641,6 +641,95 @@
   .pn-janela[open]::backdrop { background: rgb(0 0 0 / 0); }
 }
 
+/* ── Seções que recolhem (visão geral) ─────────────────────────────── */
+.pn-secao-conteudo {
+  interpolate-size: allow-keywords;
+  height: auto;
+  overflow: clip;
+  overflow-clip-margin: 28px;
+  transition:
+    height 250ms var(--pn-saida),
+    opacity 220ms ease,
+    translate 250ms var(--pn-saida),
+    visibility 0s;
+}
+.pn-secao:not([data-aberto]) .pn-secao-conteudo {
+  height: 0;
+  opacity: 0;
+  translate: 0 -6px;
+  visibility: hidden;
+  overflow-clip-margin: 0px;
+  transition:
+    height 200ms var(--pn-saida),
+    opacity 150ms ease,
+    translate 200ms var(--pn-saida),
+    visibility 0s 200ms;
+}
+.pn-secao-seta { transition: rotate 250ms var(--pn-saida); }
+.pn-secao:not([data-aberto]) .pn-secao-seta { rotate: -90deg; }
+.pn-secao-quantos {
+  transition: opacity 200ms ease, scale 250ms var(--pn-mola), display 200ms allow-discrete;
+}
+.pn-secao[data-aberto] .pn-secao-quantos { display: none; opacity: 0; scale: 0.6; }
+@starting-style {
+  .pn-secao:not([data-aberto]) .pn-secao-quantos { opacity: 0; scale: 0.6; }
+}
+
+/* ── Caixas nas cores da marca (pendências e repositórios) ───────────── */
+.pn-marca {
+  position: relative;
+  isolation: isolate;
+  transition:
+    border-color 200ms ease,
+    box-shadow 250ms var(--pn-saida),
+    translate 250ms var(--pn-saida);
+}
+.pn-marca::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    340px circle at var(--pn-x, 50%) var(--pn-y, 0%),
+    color-mix(in srgb, var(--pn-c1) 16%, transparent),
+    color-mix(in srgb, var(--pn-c2) 7%, transparent) 45%,
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 250ms var(--pn-saida);
+}
+.pn-marca::after {
+  content: "";
+  position: absolute;
+  inset: 0 18px auto;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--pn-c1), var(--pn-c2), var(--pn-c3));
+  scale: 0 1;
+  transition: scale 350ms var(--pn-saida);
+}
+.pn-marca .pn-numero {
+  background: color-mix(in srgb, var(--pn-c1) 14%, transparent);
+  color: color-mix(in srgb, var(--pn-c1) 65%, white);
+}
+.pn-marca[open] > summary .pn-seta-sanfona,
+.pn-marca:focus-within .pn-seta-sanfona { color: color-mix(in srgb, var(--pn-c1) 60%, white); }
+@media (hover: hover) and (pointer: fine) {
+  .pn-marca:hover {
+    border-color: color-mix(in srgb, var(--pn-c1) 40%, transparent);
+    box-shadow:
+      0 18px 40px -24px color-mix(in srgb, var(--pn-c1) 65%, transparent),
+      0 8px 24px -20px color-mix(in srgb, var(--pn-c2) 55%, transparent);
+  }
+  li.pn-marca:hover { translate: 0 -2px; }
+  .pn-marca:hover::before { opacity: 1; }
+  .pn-marca:hover::after { scale: 1 1; }
+  .pn-marca:hover .pn-vivo-logo { scale: 1.06; rotate: -4deg; }
+}
+
 /* ── Quem prefere menos movimento vê tudo pronto, parado ─────────────── */
 @media (prefers-reduced-motion: reduce) {
   .painel *,
@@ -677,9 +766,12 @@
   .pn-quadro:active,
   .pn-quadro:hover .pn-quadro-icone,
   .pn-vivo:hover .pn-vivo-logo,
+  .pn-marca:hover .pn-vivo-logo,
   .pn-check[data-marcando="true"] { scale: none; }
   .pn-cartao:hover,
   .pn-vivo:hover .pn-cartao,
+  li.pn-marca:hover,
+  .pn-secao-conteudo,
   .pn-lugar:has(a:hover),
   .pn-botao:hover:not(:disabled),
   .pn-quadro:hover { translate: none; }

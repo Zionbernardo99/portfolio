@@ -25,6 +25,9 @@ export type Recurso = {
   /** Repositório do GitHub ligado ao recurso, quando o serviço informa. */
   repo?: string;
   privado?: boolean;
+  /** Só no GitHub. */
+  linguagem?: string;
+  descricao?: string;
 };
 
 export type Leitura = { provedor: Provedor; configurado: boolean; erro?: string; itens: Recurso[] };
@@ -95,6 +98,8 @@ export async function lerGithub(): Promise<Leitura> {
       atualizadoEm: r.pushed_at,
       repo: r.full_name,
       privado: r.private,
+      linguagem: r.language ?? undefined,
+      descricao: r.description ?? undefined,
     }));
   });
 }
@@ -126,10 +131,30 @@ const nomeEstadoVercel: Record<string, string> = {
 export async function lerVercel(): Promise<Leitura> {
   const chave = config.chaves.vercel;
   return ler("vercel", chave, async () => {
-    const time = config.chaves.vercelTime ? `&teamId=${encodeURIComponent(config.chaves.vercelTime)}` : "";
-    const r = await pegar<{ projects: ProjetoVercel[] }>(`https://api.vercel.com/v9/projects?limit=100${time}`, {
-      Authorization: `Bearer ${chave}`,
-    });
+    const h = { Authorization: `Bearer ${chave}` };
+    // Sem time escolhido, lê a conta pessoal e todos os times que a chave alcança.
+    const fixo = config.chaves.vercelTime;
+    const times = fixo
+      ? [fixo]
+      : [
+          "",
+          ...(
+            await pegar<{ teams: { id: string }[] }>("https://api.vercel.com/v2/teams?limit=50", h).catch(() => ({ teams: [] }))
+          ).teams.map((t) => t.id),
+        ];
+    const lotes = await Promise.allSettled(
+      times.map((t) =>
+        pegar<{ projects: ProjetoVercel[] }>(
+          `https://api.vercel.com/v9/projects?limit=100${t ? `&${t.startsWith("team_") ? "teamId" : "slug"}=${encodeURIComponent(t)}` : ""}`,
+          h,
+        ),
+      ),
+    );
+    const lidos = lotes.flatMap((l) => (l.status === "fulfilled" ? l.value.projects : []));
+    const falha = lotes.find((l) => l.status === "rejected");
+    if (!lidos.length && falha?.status === "rejected") throw falha.reason;
+    const vistos = new Set<string>();
+    const r = { projects: lidos.filter((p) => !vistos.has(p.id) && vistos.add(p.id)) };
     return r.projects.map((p) => {
       const prod = p.targets?.production;
       const dominio = prod?.alias?.find((a) => !a.endsWith(".vercel.app")) ?? prod?.alias?.[0] ?? prod?.url;

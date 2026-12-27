@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { AlertTriangle, CheckCircle2, FolderKanban, Lightbulb, ListTodo, Rocket } from "lucide-react";
 import { CartaoProjeto } from "@/components/painel/projeto";
 import { LinhaTarefa } from "@/components/painel/tarefa";
-import { Cartao, LinkTexto, Subtitulo, Titulo, Vazio, quando } from "@/components/painel/ui";
+import { LinkTexto, Titulo, Vazio, quando } from "@/components/painel/ui";
+import { Secao } from "@/components/painel/secao";
+import { COOKIE_RECOLHIDOS } from "@/components/painel/recolhidos";
 import { Markdown } from "@/components/painel/markdown";
 import { Quadro } from "@/components/painel/quadros";
 import { listarProjetos, listarResumos, listarTarefas, numerosGerais } from "@/painel/dados";
@@ -17,6 +20,7 @@ export default async function VisaoGeral() {
     listarTarefas({ situacao: "feita", limite: 6 }),
     listarResumos(1),
   ]);
+  const recolhidos = new Set(((await cookies()).get(COOKIE_RECOLHIDOS)?.value ?? "").split("."));
   const ativos = projetos.filter((p) => p.situacao === "em_andamento" || p.situacao === "ideia");
   const parados = projetos.filter((p) => p.situacao === "pausado");
   const noAr = projetos.filter((p) => p.situacao === "no_ar" || p.situacao === "entregue");
@@ -45,8 +49,7 @@ export default async function VisaoGeral() {
 
       <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-8">
-          <section>
-            <Subtitulo acao={<LinkTexto href="/painel/projetos">Todos os projetos</LinkTexto>}>Em andamento</Subtitulo>
+          <Secao id="andamento" titulo="Em andamento" quantos={ativos.length} fechado={recolhidos.has("andamento")} acao={<LinkTexto href="/painel/projetos">Todos os projetos</LinkTexto>}>
             {ativos.length ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {ativos.map((p) => (
@@ -56,9 +59,8 @@ export default async function VisaoGeral() {
             ) : (
               <Vazio>Nenhum projeto em andamento.</Vazio>
             )}
-          </section>
-          <section>
-            <Subtitulo acao={<LinkTexto href="/painel/projetos?situacao=pausado">Ver parados</LinkTexto>}>Parados</Subtitulo>
+          </Secao>
+          <Secao id="parados" titulo="Parados" quantos={parados.length} fechado={recolhidos.has("parados")} acao={<LinkTexto href="/painel/projetos?situacao=pausado">Ver parados</LinkTexto>}>
             {parados.length ? (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {parados.map((p) => (
@@ -68,20 +70,22 @@ export default async function VisaoGeral() {
             ) : (
               <Vazio>Nenhum projeto parado. Para parar um, clique com o botão direito no cartão dele.</Vazio>
             )}
-          </section>
-          <section>
-            <Subtitulo>No ar</Subtitulo>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {noAr.map((p) => (
-                <CartaoProjeto key={p.id} p={p} />
-              ))}
-            </div>
-          </section>
+          </Secao>
+          <Secao id="noar" titulo="No ar" quantos={noAr.length} fechado={recolhidos.has("noar")}>
+            {noAr.length ? (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {noAr.map((p) => (
+                  <CartaoProjeto key={p.id} p={p} />
+                ))}
+              </div>
+            ) : (
+              <Vazio>Nenhum projeto no ar.</Vazio>
+            )}
+          </Secao>
         </div>
 
         <div className="space-y-6">
-          <Cartao>
-            <Subtitulo acao={<LinkTexto href="/painel/pendencias">Ver todas</LinkTexto>}>Próximas pendências</Subtitulo>
+          <Secao id="proximas" cartao titulo="Próximas pendências" quantos={abertas.length} fechado={recolhidos.has("proximas")} acao={<LinkTexto href="/painel/pendencias">Ver todas</LinkTexto>}>
             {abertas.length ? (
               <ul className="-mx-2">
                 {abertas.map((t) => (
@@ -91,9 +95,8 @@ export default async function VisaoGeral() {
             ) : (
               <Vazio>Nada pendente.</Vazio>
             )}
-          </Cartao>
-          <Cartao>
-            <Subtitulo>Feitas por último</Subtitulo>
+          </Secao>
+          <Secao id="feitas" cartao titulo="Feitas por último" quantos={feitas.length} fechado={recolhidos.has("feitas")}>
             {feitas.length ? (
               <ul className="-mx-2">
                 {feitas.map((t) => (
@@ -103,9 +106,8 @@ export default async function VisaoGeral() {
             ) : (
               <Vazio>Nenhuma tarefa concluída ainda.</Vazio>
             )}
-          </Cartao>
-          <Cartao>
-            <Subtitulo acao={<LinkTexto href="/painel/resumos">Abrir</LinkTexto>}>Resumo da semana</Subtitulo>
+          </Secao>
+          <Secao id="resumo" cartao titulo="Resumo da semana" fechado={recolhidos.has("resumo")} acao={<LinkTexto href="/painel/resumos">Abrir</LinkTexto>}>
             {resumos[0] ? (
               <div className="max-h-72 overflow-hidden text-sm [mask-image:linear-gradient(to_bottom,black_75%,transparent)]">
                 <p className="mb-2 text-xs text-apagado">Semana de {resumos[0].semana.split("-").reverse().join("/")} · {quando(resumos[0].atualizado_em)}</p>
@@ -116,7 +118,7 @@ export default async function VisaoGeral() {
                 Ainda não tem resumo. Peça ao Claude: <span className="text-suave">&ldquo;faz o resumo semanal do painel&rdquo;</span>.
               </Vazio>
             )}
-          </Cartao>
+          </Secao>
           <p className="text-center text-xs text-suave">
             <Link href="/" className="hover:text-texto">
               Abrir o portfólio público

@@ -1,60 +1,125 @@
 import { Lock, Plus } from "lucide-react";
 import { atualizarServicos, projetoDoRepo } from "@/app/painel/acoes";
 import { Enviar } from "@/components/painel/cliente";
-import { LogoServico } from "@/components/painel/logo";
-import { ProjetoDoRecurso, type ProjetoCurto } from "@/components/painel/recurso";
+import { corDoNome, LogoProjeto, LogoServico } from "@/components/painel/logo";
+import { ProjetoDoRecurso, type Ligacao, type ProjetoCurto } from "@/components/painel/recurso";
 import { AvisoChave } from "@/components/painel/aviso-chave";
-import { botaoPequeno, botaoSecundario, Cartao, Estado, quando, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
+import { CaixaMarca } from "@/components/painel/secao";
+import { botaoPequeno, botaoSecundario, Estado, quando, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos, listarVinculos } from "@/painel/dados";
 import { lerGithub, type Recurso } from "@/painel/servicos";
 
 export const dynamic = "force-dynamic";
 
+// Cores de linguagem do próprio GitHub (linguist).
+const corLinguagem: Record<string, string> = {
+  TypeScript: "#3178c6",
+  JavaScript: "#f1e05a",
+  Python: "#3572a5",
+  HTML: "#e34c26",
+  CSS: "#663399",
+  Dart: "#00b4ab",
+  Kotlin: "#a97bff",
+  Java: "#b07219",
+  PHP: "#4f5d95",
+  Shell: "#89e051",
+  Vue: "#41b883",
+  Svelte: "#ff3e00",
+  Go: "#00add8",
+  Rust: "#dea584",
+  "C#": "#178600",
+  Lua: "#000080",
+  Astro: "#ff5a03",
+};
+
+const grade = "grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3";
+
 export default async function Repositorios() {
   const [g, vinculos, projetos] = await Promise.all([lerGithub(), listarVinculos(), listarProjetos({ incluirArquivados: true })]);
   const lista: ProjetoCurto[] = projetos.map((p) => ({ slug: p.slug, nome: p.nome, logo: p.logo }));
-  const ligacao = (r: Recurso) => {
-    const v = vinculos.find((x) => x.provedor === "github" && x.recurso_id.toLowerCase() === r.id.toLowerCase());
+  const coresDe = new Map(projetos.map((p) => [p.slug, p.cores?.length ? p.cores : [corDoNome(p.nome)]]));
+  const ligados = vinculos.filter((v) => v.provedor === "github");
+  const ligacao = (id: string): Ligacao => {
+    const v = ligados.find((x) => x.recurso_id.toLowerCase() === id.toLowerCase());
     return v ? { projeto: { slug: v.projeto_slug, nome: v.projeto_nome, logo: v.projeto_logo }, direto: true } : null;
   };
-  const fora = g.itens.filter((r) => !ligacao(r));
-  const dentro = g.itens.filter((r) => ligacao(r));
-  const naoVistos = vinculos.filter((v) => v.provedor === "github" && !g.itens.some((r) => r.id.toLowerCase() === v.recurso_id.toLowerCase()));
+  const leu = g.configurado && !g.erro;
+  const fora = g.itens.filter((r) => !ligacao(r.id));
+  const dentro = g.itens.filter((r) => ligacao(r.id));
+  const naoVistos = ligados.filter((v) => !g.itens.some((r) => r.id.toLowerCase() === v.recurso_id.toLowerCase()));
 
-  const Linha = ({ r }: { r: Recurso }) => (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="flex items-center gap-2">
-          <a href={r.painelUrl} target="_blank" rel="noopener noreferrer" className="truncate font-medium text-texto hover:underline">
-            {r.id}
-          </a>
-          {r.privado && <Lock className="size-3 shrink-0 text-apagado" aria-label="Privado" />}
+  const Repo = ({ r }: { r: Recurso }) => {
+    const l = ligacao(r.id);
+    const [dono] = r.id.split("/");
+    return (
+      <CaixaMarca cores={l ? (coresDe.get(l.projeto.slug) ?? [corDoNome(l.projeto.nome)]) : [corDoNome(r.nome)]} className="flex flex-col gap-4 p-5">
+        <div className="flex items-start gap-3">
+          <span className="pn-vivo-logo">
+            <LogoProjeto logo={l?.projeto.logo} nome={l?.projeto.nome ?? r.nome} tamanho={44} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-2">
+              <a href={r.painelUrl} target="_blank" rel="noopener noreferrer" className="truncate font-display font-semibold text-texto hover:underline">
+                {r.nome}
+              </a>
+              {r.privado && <Lock className="size-3 shrink-0 text-apagado" aria-label="Privado" />}
+            </p>
+            <p className="truncate text-xs text-apagado">
+              {dono} · push {quando(r.atualizadoEm)}
+            </p>
+          </div>
           {r.estado && <Estado tom={r.tom}>{r.estado}</Estado>}
-        </p>
-        {r.detalhe && <p className="mt-0.5 truncate text-xs text-suave">{r.detalhe}</p>}
-        <p className="mt-0.5 text-[11px] text-apagado">Último push {quando(r.atualizadoEm)}</p>
+        </div>
+        <p className="line-clamp-2 min-h-10 text-sm text-suave">{r.descricao || <span className="text-apagado">Sem descrição no GitHub.</span>}</p>
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-borda pt-3">
+          <span className="flex items-center gap-1.5 text-xs text-suave">
+            {r.linguagem ? (
+              <>
+                <span className="size-2.5 rounded-full" style={{ background: corLinguagem[r.linguagem] ?? "#a1a1aa" }} aria-hidden />
+                {r.linguagem}
+              </>
+            ) : (
+              <span className="text-apagado">{r.privado ? "Privado" : "Público"}</span>
+            )}
+          </span>
+          <div className="flex items-center gap-2">
+            <ProjetoDoRecurso ligacao={l} provedor="github" recurso={r.id} nome={r.nome} projetos={lista} />
+            {!l && (
+              <form action={projetoDoRepo}>
+                <input type="hidden" name="repo" value={r.id} />
+                <input type="hidden" name="nome" value={r.nome} />
+                <input type="hidden" name="descricao" value={r.descricao ?? ""} />
+                <input type="hidden" name="site" value={r.url ?? ""} />
+                <Enviar className={botaoPequeno} pendente="Criando…">
+                  <Plus className="size-3" /> Criar projeto
+                </Enviar>
+              </form>
+            )}
+          </div>
+        </div>
+      </CaixaMarca>
+    );
+  };
+
+  /** Repositório que está ligado a um projeto mas que o painel não conseguiu ler. */
+  const SoLigado = ({ v }: { v: (typeof ligados)[number] }) => (
+    <CaixaMarca cores={coresDe.get(v.projeto_slug) ?? [corDoNome(v.projeto_nome)]} className="flex items-center gap-3 p-4">
+      <span className="pn-vivo-logo">
+        <LogoProjeto logo={v.projeto_logo} nome={v.projeto_nome} tamanho={40} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <a href={`https://github.com/${v.recurso_id}`} target="_blank" rel="noopener noreferrer" className="block truncate font-mono text-sm text-texto hover:underline">
+          {v.recurso_id}
+        </a>
+        <p className="truncate text-xs text-apagado">{v.projeto_nome}</p>
       </div>
-      <div className="flex items-center gap-2">
-        <ProjetoDoRecurso ligacao={ligacao(r)} provedor="github" recurso={r.id} nome={r.nome} projetos={lista} />
-        {!ligacao(r) && (
-          <form action={projetoDoRepo}>
-            <input type="hidden" name="repo" value={r.id} />
-            <input type="hidden" name="nome" value={r.nome} />
-            <input type="hidden" name="descricao" value={(r.detalhe ?? "").split(" · ").slice(1).join(" · ")} />
-            <input type="hidden" name="site" value={r.url ?? ""} />
-            <Enviar className={botaoPequeno} pendente="Criando…">
-              <Plus className="size-3" /> Criar projeto
-            </Enviar>
-          </form>
-        )}
-      </div>
-    </li>
+    </CaixaMarca>
   );
 
   return (
     <>
       <Titulo
-        sub={g.configurado && !g.erro ? `${g.itens.length} repositórios · ${dentro.length} no painel · ${fora.length} fora` : "Todos os seus repositórios do GitHub"}
+        sub={leu ? `${g.itens.length} repositórios · ${dentro.length} no painel · ${fora.length} fora` : `${ligados.length} repositórios ligados aos projetos`}
         acao={
           <form action={atualizarServicos}>
             <Enviar className={botaoSecundario} pendente="Atualizando…">
@@ -68,52 +133,63 @@ export default async function Repositorios() {
         </span>
       </Titulo>
 
-      {!g.configurado ? (
-        <AvisoChave provedor="github" />
-      ) : g.erro ? (
-        <AvisoChave provedor="github" erro={g.erro} />
+      {!leu ? (
+        <div className="space-y-8">
+          <AvisoChave provedor="github" erro={g.erro} />
+          <section>
+            <Subtitulo>Ligados aos projetos ({ligados.length})</Subtitulo>
+            <p className="-mt-1 mb-4 text-xs text-suave">Com a chave, aparecem aqui todos os seus repositórios, com descrição, linguagem e último push.</p>
+            {ligados.length ? (
+              <ul className={grade}>
+                {ligados.map((v) => (
+                  <SoLigado key={v.id} v={v} />
+                ))}
+              </ul>
+            ) : (
+              <Vazio>Nenhum repositório ligado ainda.</Vazio>
+            )}
+          </section>
+        </div>
       ) : (
-        <div className="space-y-6">
-          <Cartao>
+        <div className="space-y-10">
+          <section>
             <Subtitulo>Ainda não estão no painel ({fora.length})</Subtitulo>
             {fora.length ? (
-              <ul className="divide-y divide-borda">
+              <ul className={grade}>
                 {fora.map((r) => (
-                  <Linha key={r.id} r={r} />
+                  <Repo key={r.id} r={r} />
                 ))}
               </ul>
             ) : (
               <Vazio>Todos os repositórios já estão em algum projeto.</Vazio>
             )}
-          </Cartao>
-          <Cartao>
+          </section>
+          <section>
             <Subtitulo>Já estão no painel ({dentro.length})</Subtitulo>
             {dentro.length ? (
-              <ul className="divide-y divide-borda">
+              <ul className={grade}>
                 {dentro.map((r) => (
-                  <Linha key={r.id} r={r} />
+                  <Repo key={r.id} r={r} />
                 ))}
               </ul>
             ) : (
               <Vazio>Nenhum ainda.</Vazio>
             )}
-          </Cartao>
+          </section>
+          {naoVistos.length > 0 && (
+            <section>
+              <Subtitulo>Ligados, mas a chave não alcança ({naoVistos.length})</Subtitulo>
+              <p className="-mt-1 mb-4 text-xs text-suave">
+                A chave do painel só enxerga os repositórios da sua conta. Os de outra conta (de quem te convidou) continuam ligados ao projeto normalmente, só não mostram descrição e último push.
+              </p>
+              <ul className={grade}>
+                {naoVistos.map((v) => (
+                  <SoLigado key={v.id} v={v} />
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-      )}
-
-      {naoVistos.length > 0 && (
-        <Cartao className="mt-6">
-          <Subtitulo>Ligados, mas a chave não enxerga</Subtitulo>
-          <p className="mb-3 text-xs text-suave">Repositórios de outras contas, ou que a chave do GitHub não tem permissão de ler.</p>
-          <ul className="space-y-2 text-sm">
-            {naoVistos.map((v) => (
-              <li key={v.id} className="flex items-center justify-between gap-3">
-                <span className="font-mono text-xs text-suave">{v.recurso_id}</span>
-                <span className="text-texto">{v.projeto_nome}</span>
-              </li>
-            ))}
-          </ul>
-        </Cartao>
       )}
     </>
   );

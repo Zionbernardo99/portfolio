@@ -13,7 +13,11 @@ export default async function Conector() {
   const url = `${config.url}/api/mcp`;
   return (
     <>
-      <Titulo sub="Com ele, qualquer conversa sua com o Claude lê e atualiza este painel.">Conector do Claude</Titulo>
+      <Titulo sub="Ligado ao painel, qualquer conversa sua com o Claude lê e atualiza tudo aqui.">
+        <span className="flex items-center gap-3">
+          <LogoProjeto logo="si:claude" nome="Claude" tamanho={36} /> Claude
+        </span>
+      </Titulo>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
