@@ -73,13 +73,14 @@ function LinhaDoProjeto({ l, maximo }: { l: LinhaProjeto; maximo: number }) {
           </p>
         </div>
         <div className="w-full pl-10 text-sm sm:w-auto sm:pl-0 sm:text-right">
-          <Saldo centavos={l.recebido - l.gasto_total} />
+          <Saldo centavos={l.recebido - l.gasto_total - l.taxas} />
           {l.gasto_mensal > 0 && <p className="text-[11px] text-apagado">custa {reais(l.gasto_mensal)} por mês</p>}
+          {l.taxas > 0 && <p className="text-[11px] text-apagado">{reais(l.taxas)} de taxas</p>}
         </div>
       </div>
       <div className="mt-3 grid gap-1.5">
         <Barra valor={l.recebido} maximo={maximo} cor="bg-emerald-400" rotulo="Entrou" />
-        <Barra valor={l.gasto_total} maximo={maximo} cor="bg-rose-400" rotulo="Saiu" />
+        <Barra valor={l.gasto_total + l.taxas} maximo={maximo} cor="bg-rose-400" rotulo="Saiu" />
       </div>
     </CaixaMarca>
   );
@@ -94,8 +95,9 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
   const pagos = recebimentos.filter((r) => r.pago_em);
   const ativos = gastos.filter((g) => g.ativo || (g.frequencia !== "unico" && !g.fim));
   const outros = gastos.filter((g) => !ativos.includes(g));
-  const maximo = Math.max(0, ...porProjeto.map((l) => Math.max(l.recebido, l.gasto_total)));
-  const saldo = totais.recebido - totais.gasto_total;
+  const maximo = Math.max(0, ...porProjeto.map((l) => Math.max(l.recebido, l.gasto_total + l.taxas)));
+  const saiu = totais.gasto_total + totais.taxas;
+  const saldo = totais.recebido - saiu;
   const vazio = !gastos.length && !recebimentos.length;
 
   return (
@@ -120,10 +122,11 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
           </p>
           <p className="mt-1 text-sm text-apagado">
             {pagos.length ? `${pagos.length} ${pagos.length === 1 ? "pagamento recebido" : "pagamentos recebidos"}` : "Nenhum pagamento anotado ainda"}
+            {totais.taxas > 0 && ` · ${reais(totais.taxas)} ficaram em taxas`}
           </p>
           <div className="mt-auto grid gap-1.5 pt-6">
-            <Barra valor={totais.recebido} maximo={Math.max(totais.recebido, totais.gasto_total)} cor="bg-emerald-400" rotulo="Entrou" />
-            <Barra valor={totais.gasto_total} maximo={Math.max(totais.recebido, totais.gasto_total)} cor="bg-rose-400" rotulo="Saiu" />
+            <Barra valor={totais.recebido} maximo={Math.max(totais.recebido, saiu)} cor="bg-emerald-400" rotulo="Entrou" />
+            <Barra valor={saiu} maximo={Math.max(totais.recebido, saiu)} cor="bg-rose-400" rotulo="Saiu" />
           </div>
         </Cartao>
 
@@ -148,7 +151,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 p-5">
             <div>
               <p className="text-sm text-suave">Saldo até hoje</p>
-              <p className="text-[11px] text-apagado">O que entrou menos o que já saiu</p>
+              <p className="text-[11px] text-apagado">O que entrou menos gastos e taxas</p>
             </div>
             <p className="font-display text-2xl font-semibold tracking-tight">
               <Saldo centavos={saldo} />
@@ -173,7 +176,7 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                     <span className="size-2 rounded-full bg-emerald-400" aria-hidden /> Entrou
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-rose-400" aria-hidden /> Saiu até hoje
+                    <span className="size-2 rounded-full bg-rose-400" aria-hidden /> Saiu até hoje (gastos e taxas)
                   </span>
                 </span>
               }

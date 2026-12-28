@@ -283,6 +283,7 @@ const lerRecebimento = (f: FormData) => ({
   descricao: txt(f, "descricao") ?? "",
   pagador: txt(f, "pagador"),
   valor: txt(f, "valor") ?? "",
+  taxa: txt(f, "taxa") ?? "",
   vencimento: txt(f, "vencimento") || null,
   pago_em: txt(f, "pago_em") || null,
 });
@@ -349,6 +350,23 @@ export async function editarRecebimento(_: Estado, f: FormData): Promise<Estado>
 export async function marcarRecebido(f: FormData) {
   await exigirDono();
   await dinheiro.marcarRecebido(txt(f, "_recebimento") ?? "", txt(f, "recebido") === "sim");
+  atualizarTelas();
+}
+
+export async function receberParte(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dinheiro.registrarParte(txt(f, "_recebimento") ?? "", { valor: txt(f, "valor") ?? "", pago_em: txt(f, "pago_em") || null }, "zion");
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Parte anotada." };
+}
+
+export async function excluirParte(f: FormData) {
+  await exigirDono();
+  await dinheiro.excluirParte(txt(f, "_parte") ?? "");
   atualizarTelas();
 }
 

@@ -33,6 +33,8 @@ Regras:
 Faturamento (gastos e recebimentos, em reais):
 - Gasto: o que o Zion paga por um projeto (domínio, servidor, plano pago). Se repete todo mês ou todo ano, use a frequência certa: a conta de cada mês entra sozinha. Gasto que serve todos os projetos (ex.: a VPS) vai sem projeto.
 - Recebimento: dinheiro que um cliente pagou ou ainda vai pagar. Sem pago_em, fica como "falta receber".
+- Parcelado: registre o recebimento com o valor total e, a cada parte que entrar, use registrar_parte. Quando as partes somam o total, ele fica pago sozinho.
+- Taxa: se a plataforma (ex.: Mercado Pago) desconta uma taxa, informe taxa (em reais) ou taxa_percentual. A taxa entra no saldo como saída.
 - Só registre valores que o Zion falou. Nunca invente valor, data nem cliente; se faltar o valor, pergunte.
 - Quando ele disser que parou de pagar algo, preencha o fim do gasto em vez de excluir.
 - Projeto do tipo "trabalho" não entra no faturamento.`;
@@ -138,8 +140,27 @@ const limparRecebimento = (r: dinheiro.Recebimento) => ({
   valor: r.valor_centavos / 100,
   vencimento: r.vencimento ?? undefined,
   pago_em: r.pago_em ?? undefined,
-  situacao: r.pago_em ? "pago" : r.atrasado ? "atrasado" : "falta receber",
+  ja_entrou: r.recebido_centavos / 100,
+  falta: r.falta_centavos / 100,
+  partes: r.partes.length ? r.partes.map((x) => ({ id: x.id, valor: x.valor_centavos / 100, pago_em: x.pago_em })) : undefined,
+  taxa: r.taxa_centavos ? r.taxa_centavos / 100 : undefined,
+  taxa_percentual: r.taxa_pct ?? undefined,
+  situacao: r.pago_em ? "pago" : r.atrasado ? "atrasado" : r.partes.length ? "pagando em partes" : "falta receber",
 });
+
+/** Taxa em reais ou em porcentagem; a porcentagem vence se vierem as duas. */
+const taxaDoMcp = (a: Record<string, unknown>) =>
+  typeof a.taxa_percentual === "number"
+    ? `${a.taxa_percentual}%`
+    : a.taxa !== undefined
+      ? ((a.taxa as number | null) ?? "")
+      : a.taxa_percentual === null
+        ? ""
+        : undefined;
+const argsTaxa = {
+  taxa: z.number().min(0).max(10_000_000).nullable().optional().describe("Taxa fixa da plataforma, em reais"),
+  taxa_percentual: z.number().gt(0).lt(100).nullable().optional().describe("Taxa da plataforma em %, ex.: 4.99"),
+};
 
 function mexeu(portfolio = false) {
   revalidatePath("/painel", "layout");
@@ -569,7 +590,8 @@ export const FERRAMENTAS: Ferramenta[] = [
               recebimentos_atrasados: f.totais.atrasados,
               custo_por_mes_hoje: r(f.totais.gasto_mensal),
               ja_gastou: r(f.totais.gasto_total),
-              saldo: r(f.totais.recebido - f.totais.gasto_total),
+              taxas: r(f.totais.taxas),
+              saldo: r(f.totais.recebido - f.totais.gasto_total - f.totais.taxas),
             },
         por_projeto: f.porProjeto
           .filter((l) => !slug || l.slug === slug)
@@ -579,7 +601,8 @@ export const FERRAMENTAS: Ferramenta[] = [
             falta_receber: r(l.a_receber),
             ja_gastou: r(l.gasto_total),
             custo_por_mes_hoje: r(l.gasto_mensal),
-            saldo: r(l.recebido - l.gasto_total),
+            taxas: r(l.taxas),
+            saldo: r(l.recebido - l.gasto_total - l.taxas),
           })),
         gastos: f.gastos.filter(doProjeto).map(limparGasto),
         recebimentos: f.recebimentos.filter(doProjeto).map(limparRecebimento),
@@ -656,9 +679,10 @@ export const FERRAMENTAS: Ferramenta[] = [
       projeto: projetoArg.optional(),
       descricao: z.string().min(1).max(200).describe("Ex.: entrada do site, mensalidade de janeiro"),
       pagador: textoOpc(80, "Quem pagou (nome do cliente)"),
-      valor: z.number().positive().max(10_000_000).describe("Em reais"),
+      valor: z.number().positive().max(10_000_000).describe("Valor total, em reais"),
+      ...argsTaxa,
       vencimento: dataArg.optional(),
-      pago_em: dataArg.optional().describe("Dia em que o dinheiro entrou"),
+      pago_em: dataArg.optional().describe("Dia em que o dinheiro entrou todo"),
     }),
     rodar: async (a) => {
       const r = await dinheiro.criarRecebimento(
@@ -667,6 +691,7 @@ export const FERRAMENTAS: Ferramenta[] = [
           descricao: a.descricao as string,
           pagador: a.pagador as string | undefined,
           valor: a.valor as number,
+          taxa: taxaDoMcp(a),
           vencimento: (a.vencimento as string | undefined) ?? null,
           pago_em: (a.pago_em as string | undefined) ?? null,
         },
@@ -685,13 +710,17 @@ export const FERRAMENTAS: Ferramenta[] = [
       projeto: projetoArg.nullable().optional(),
       descricao: textoOpc(200),
       pagador: textoOpc(80),
-      valor: z.number().positive().max(10_000_000).optional().describe("Em reais"),
+      valor: z.number().positive().max(10_000_000).optional().describe("Valor total, em reais"),
+      ...argsTaxa,
       vencimento: dataArg.nullable().optional(),
       pago_em: dataArg.nullable().optional(),
     }),
     rodar: async (a) => {
       const { recebimento, ...resto } = a as { recebimento: string | number } & Record<string, unknown>;
-      const r = await dinheiro.atualizarRecebimento(recebimento, resto as never);
+      delete resto.taxa;
+      delete resto.taxa_percentual;
+      const t = taxaDoMcp(a);
+      const r = await dinheiro.atualizarRecebimento(recebimento, { ...resto, ...(t !== undefined && { taxa: t }) } as never);
       mexeu();
       return { atualizado: limparRecebimento(r) };
     },
@@ -706,6 +735,38 @@ export const FERRAMENTAS: Ferramenta[] = [
       const r = await dinheiro.excluirRecebimento(a.recebimento as string);
       mexeu();
       return { excluido: limparRecebimento(r) };
+    },
+  },
+  {
+    nome: "registrar_parte",
+    titulo: "Registrar parte de um pagamento",
+    descricao:
+      "Anota que entrou uma parte de um recebimento parcelado. Não pode passar do que falta. Quando as partes fecham o total, o recebimento fica pago.",
+    entrada: z.object({
+      recebimento: tarefaArg.describe("Número do recebimento (ex.: 1)"),
+      valor: z.number().positive().max(10_000_000).describe("Quanto entrou nesta parte, em reais"),
+      pago_em: dataArg.optional().describe("Dia em que esta parte entrou (sem data, é hoje)"),
+    }),
+    rodar: async (a) => {
+      const r = await dinheiro.registrarParte(
+        a.recebimento as string,
+        { valor: a.valor as number, pago_em: (a.pago_em as string | undefined) ?? null },
+        "claude",
+      );
+      mexeu();
+      return { atualizado: limparRecebimento(r) };
+    },
+  },
+  {
+    nome: "excluir_parte",
+    titulo: "Excluir parte de um pagamento",
+    descricao: "Apaga uma parte anotada errada. Use o id da parte que vem em ver_faturamento. Só quando o Zion pedir.",
+    entrada: z.object({ parte: z.string().uuid().describe("id da parte") }),
+    destrutiva: true,
+    rodar: async (a) => {
+      const r = await dinheiro.excluirParte(a.parte as string);
+      mexeu();
+      return { atualizado: limparRecebimento(r) };
     },
   },
 ];

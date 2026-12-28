@@ -39,6 +39,9 @@ export type Gasto = DoProjeto & {
   criado_em: Date;
 };
 
+/** Uma parte que já entrou de um pagamento parcelado. */
+export type Parte = { id: string; valor_centavos: number; pago_em: string };
+
 export type Recebimento = DoProjeto & {
   id: string;
   numero: number;
@@ -46,7 +49,20 @@ export type Recebimento = DoProjeto & {
   pagador: string;
   valor_centavos: number;
   vencimento: string | null;
+  /** Dia em que ficou quitado: marcado de uma vez ou quando as partes fecharam o total. */
   pago_em: string | null;
+  /** Só a data marcada de uma vez (é o que aparece no formulário). */
+  pago_marcado: string | null;
+  partes: Parte[];
+  /** Quanto já entrou: tudo, se quitado; senão, a soma das partes. */
+  recebido_centavos: number;
+  falta_centavos: number;
+  /** Taxa do pagamento inteiro (ex.: Mercado Pago). */
+  taxa_centavos: number;
+  /** Quando a taxa foi dada em porcentagem. */
+  taxa_pct: number | null;
+  /** Taxa do que já entrou (proporcional, se entrou só uma parte). */
+  taxa_paga_centavos: number;
   atrasado: boolean;
   criado_por: Autor;
   criado_em: Date;
@@ -81,10 +97,28 @@ export const esquemaGasto = z.object({
   fim: dataOpc,
 });
 
+/** "4,99%" vira porcentagem; "2,50" ou 2.5 vira valor fixo; vazio é sem taxa. */
+export function lerTaxa(v: unknown): { centavos: number; pct: number | null } {
+  if (v === null || v === undefined || v === "" || v === 0) return { centavos: 0, pct: null };
+  if (typeof v === "string" && v.includes("%")) {
+    const t = v.replace(/[%\s]/g, "").replace(",", ".");
+    const pct = /^\d{1,2}(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+    if (!(pct > 0 && pct < 100)) return { centavos: NaN, pct: null };
+    return { centavos: 0, pct };
+  }
+  return { centavos: paraCentavos(v), pct: null };
+}
+
+const taxa = z
+  .union([z.string(), z.number(), z.null()])
+  .transform(lerTaxa)
+  .refine((t) => Number.isFinite(t.centavos) && t.centavos >= 0, "Taxa: escreva em reais (2,50) ou em porcentagem (4,99%)");
+
 export const esquemaRecebimento = z.object({
   descricao: z.string().trim().min(1, "Diga do que é o pagamento").max(200),
   pagador: z.string().trim().max(80).optional(),
   valor,
+  taxa: taxa.optional(),
   vencimento: dataOpc,
   pago_em: dataOpc,
 });
@@ -138,19 +172,42 @@ export async function listarGastos(filtro: { projeto?: string | null; numero?: s
 }
 
 export async function listarRecebimentos(filtro: { projeto?: string | null; numero?: string | number } = {}) {
+  const lista = await lerRecebimentos(filtro);
+  for (const r of lista)
+    r.taxa_paga_centavos = r.valor_centavos ? Math.round((r.taxa_centavos * r.recebido_centavos) / r.valor_centavos) : 0;
+  return lista;
+}
+
+async function lerRecebimentos(filtro: { projeto?: string | null; numero?: string | number }) {
   const s = sql();
   const pid = filtro.projeto ? await projetoId(filtro.projeto) : null;
   const k = filtro.numero !== undefined ? chaveSql(String(filtro.numero)) : null;
   return s<Recebimento[]>`
+    with r as (
+      select r.*, pt.partes, pt.soma,
+        coalesce(r.pago_em, case when pt.soma >= r.valor_centavos then pt.ultima end) as quitado_em
+      from recebimentos r
+      cross join lateral (
+        select coalesce(sum(x.valor_centavos), 0)::int as soma, max(x.pago_em) as ultima,
+          coalesce(json_agg(json_build_object('id', x.id, 'valor_centavos', x.valor_centavos::int,
+            'pago_em', to_char(x.pago_em, 'YYYY-MM-DD')) order by x.pago_em, x.criado_em) filter (where x.id is not null), '[]') as partes
+        from recebimento_partes x where x.recebimento_id = r.id
+      ) pt
+    )
     select r.id, r.numero::int as numero, r.projeto_id, ${doProjeto(s)}, r.descricao, r.pagador,
       r.valor_centavos::int as valor_centavos, to_char(r.vencimento, 'YYYY-MM-DD') as vencimento,
-      to_char(r.pago_em, 'YYYY-MM-DD') as pago_em,
-      (r.pago_em is null and r.vencimento < ${hojeSql(s)}) as atrasado,
+      to_char(r.quitado_em, 'YYYY-MM-DD') as pago_em, to_char(r.pago_em, 'YYYY-MM-DD') as pago_marcado,
+      r.partes,
+      (case when r.quitado_em is not null then r.valor_centavos else r.soma end)::int as recebido_centavos,
+      (case when r.quitado_em is not null then 0 else r.valor_centavos - r.soma end)::int as falta_centavos,
+      (case when r.taxa_pct is not null then round(r.valor_centavos * r.taxa_pct / 100) else r.taxa_centavos end)::int as taxa_centavos,
+      r.taxa_pct::float8 as taxa_pct,
+      (r.quitado_em is null and r.vencimento < ${hojeSql(s)}) as atrasado,
       r.criado_por, r.criado_em
-    from recebimentos r left join projetos p on p.id = r.projeto_id
+    from r left join projetos p on p.id = r.projeto_id
     where (${pid}::uuid is null or r.projeto_id = ${pid})
       and (${k === null} or r.numero = ${k?.numero ?? 0} or r.id::text = ${k?.id ?? ""})
-    order by r.pago_em desc nulls first, r.vencimento nulls last, r.numero desc`;
+    order by r.quitado_em desc nulls first, r.vencimento nulls last, r.numero desc`;
 }
 
 export type LinhaProjeto = {
@@ -162,6 +219,8 @@ export type LinhaProjeto = {
   situacao: string | null;
   recebido: number;
   a_receber: number;
+  /** Taxas que as plataformas já descontaram do que entrou. */
+  taxas: number;
   gasto_total: number;
   gasto_mensal: number;
   pagaram: number;
@@ -185,6 +244,7 @@ export async function faturamento() {
         situacao: x.projeto_situacao,
         recebido: 0,
         a_receber: 0,
+        taxas: 0,
         gasto_total: 0,
         gasto_mensal: 0,
         pagaram: 0,
@@ -201,19 +261,18 @@ export async function faturamento() {
   }
   for (const r of recebimentos) {
     const l = linha(r);
-    if (r.pago_em) {
-      l.recebido += r.valor_centavos;
-      l.pagaram++;
-    } else {
-      l.a_receber += r.valor_centavos;
-      l.faltam++;
-    }
+    l.recebido += r.recebido_centavos;
+    l.a_receber += r.falta_centavos;
+    l.taxas += r.taxa_paga_centavos;
+    if (r.pago_em) l.pagaram++;
+    else l.faltam++;
   }
-  const soma = (k: keyof Pick<LinhaProjeto, "recebido" | "a_receber" | "gasto_total" | "gasto_mensal">) =>
+  const soma = (k: keyof Pick<LinhaProjeto, "recebido" | "a_receber" | "taxas" | "gasto_total" | "gasto_mensal">) =>
     [...linhas.values()].reduce((t, l) => t + l[k], 0);
   const totais = {
     recebido: soma("recebido"),
     a_receber: soma("a_receber"),
+    taxas: soma("taxas"),
     gasto_total: soma("gasto_total"),
     gasto_mensal: soma("gasto_mensal"),
     atrasados: recebimentos.filter((r) => r.atrasado).length,
@@ -291,6 +350,7 @@ export async function criarRecebimento(
   autor: Autor,
 ) {
   const d = esquemaRecebimento.parse(entrada);
+  if (d.taxa && d.taxa.centavos >= d.valor) throw new Error("A taxa não pode ser maior que o valor.");
   const s = sql();
   const [r] = await s<{ id: string }[]>`
     insert into recebimentos ${s({
@@ -298,6 +358,8 @@ export async function criarRecebimento(
       descricao: d.descricao,
       pagador: d.pagador ?? "",
       valor_centavos: d.valor,
+      taxa_centavos: d.taxa?.centavos ?? 0,
+      taxa_pct: d.taxa?.pct ?? null,
       vencimento: d.vencimento ?? null,
       pago_em: d.pago_em ?? null,
       criado_por: autor,
@@ -316,7 +378,18 @@ export async function atualizarRecebimento(
   const campos: Record<string, unknown> = {};
   if (d.descricao !== undefined) campos.descricao = d.descricao;
   if (d.pagador !== undefined) campos.pagador = d.pagador;
-  if (d.valor !== undefined) campos.valor_centavos = d.valor;
+  if (d.valor !== undefined) {
+    const partes = atual.partes.reduce((t, x) => t + x.valor_centavos, 0);
+    if (d.valor < partes) throw new Error(`O total não pode ser menor que o que já entrou em partes (${emReais(partes)}).`);
+    campos.valor_centavos = d.valor;
+  }
+  if (d.taxa !== undefined) {
+    campos.taxa_centavos = d.taxa.centavos;
+    campos.taxa_pct = d.taxa.pct;
+  }
+  const total = d.valor ?? atual.valor_centavos;
+  const fixa = d.taxa ? d.taxa.centavos : atual.taxa_pct === null ? atual.taxa_centavos : 0;
+  if (fixa >= total && fixa > 0) throw new Error("A taxa não pode ser maior que o valor.");
   if (d.vencimento !== undefined) campos.vencimento = d.vencimento;
   if (d.pago_em !== undefined) campos.pago_em = d.pago_em;
   if (projeto !== undefined) campos.projeto_id = await projetoId(projeto);
@@ -324,11 +397,47 @@ export async function atualizarRecebimento(
   return umRecebimento(atual.id);
 }
 
+const emReais = (c: number) =>
+  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(c / 100);
+
+/**
+ * Recebeu tudo hoje. Se já tinha partes, entra uma última parte com o que
+ * faltava, para o histórico mostrar cada pagamento. Desfazer só tira a
+ * marcação de "pagou tudo"; partes se apagam uma a uma.
+ */
 export async function marcarRecebido(chave: string | number, recebido: boolean) {
   const atual = await umRecebimento(chave);
   const s = sql();
-  await s`update recebimentos set pago_em = case when ${recebido} then ${hojeSql(s)} end where id = ${atual.id}`;
+  if (recebido && atual.partes.length && atual.falta_centavos > 0) {
+    await registrarParte(atual.id, { valor: atual.falta_centavos / 100 }, "zion");
+  } else {
+    await s`update recebimentos set pago_em = case when ${recebido} then ${hojeSql(s)} end where id = ${atual.id}`;
+  }
   return umRecebimento(atual.id);
+}
+
+export const esquemaParte = z.object({ valor, pago_em: dataOpc });
+
+/** Uma parte que o cliente pagou (pagamento parcelado). Sem data, é hoje. */
+export async function registrarParte(chave: string | number, entrada: z.input<typeof esquemaParte>, autor: Autor) {
+  const atual = await umRecebimento(chave);
+  const d = esquemaParte.parse(entrada);
+  if (atual.pago_em) throw new Error(`O #${atual.numero} já está todo pago.`);
+  if (d.valor > atual.falta_centavos)
+    throw new Error(`Passa do total: falta só ${emReais(atual.falta_centavos)} do #${atual.numero}.`);
+  const s = sql();
+  await s`
+    insert into recebimento_partes (recebimento_id, valor_centavos, pago_em, criado_por)
+    values (${atual.id}, ${d.valor}, coalesce(${d.pago_em ?? null}::date, ${hojeSql(s)}), ${autor})`;
+  return umRecebimento(atual.id);
+}
+
+export async function excluirParte(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Parte não encontrada.");
+  const [x] = await sql()<{ recebimento_id: string }[]>`
+    delete from recebimento_partes where id = ${id} returning recebimento_id`;
+  if (!x) throw new Error("Parte não encontrada.");
+  return umRecebimento(x.recebimento_id);
 }
 
 export async function excluirRecebimento(chave: string | number) {
