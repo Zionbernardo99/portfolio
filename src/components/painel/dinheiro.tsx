@@ -14,7 +14,7 @@ import {
 } from "@/app/painel/acoes";
 import { FREQUENCIAS, type Gasto, type Recebimento } from "@/painel/dinheiro";
 import { BotaoAcao, Confirmar, Enviar, FormAcao } from "./cliente";
-import { Calendario, Escolha, type Opcao } from "./campos";
+import { CampoDinheiro, Calendario, Escolha, type Opcao } from "./campos";
 import { FecharJanela, JanelaForm } from "./janela";
 import { LogoProjeto } from "./logo";
 import { botao, botaoPequeno, botaoSecundario, campo, dataCurta, hojeIso, quando, rotulo } from "./ui";
@@ -26,7 +26,6 @@ const fmtCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "
 export const reais = (centavos: number, curto = false) =>
   (curto && Math.abs(centavos) >= 100_000 ? fmtCurto : fmtReais).format(Math.abs(centavos) / 100);
 
-const valorNoCampo = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",");
 
 const MESES = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
 const mesAno = (iso: string) => {
@@ -46,26 +45,7 @@ const opcoesFrequencia: Opcao[] = FREQUENCIAS.map((f) => ({
 }));
 
 function CampoValor({ defaultValue, titulo = "Valor" }: { defaultValue?: number; titulo?: string }) {
-  return (
-    <label>
-      <span className={rotulo}>{titulo}</span>
-      <span className="relative block">
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-apagado">R$</span>
-        <input
-          name="valor"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0,00"
-          required
-          maxLength={16}
-          pattern="[0-9., ]+"
-          title="Só números, por exemplo 49,90"
-          defaultValue={defaultValue ? valorNoCampo(defaultValue) : undefined}
-          className={`${campo} pl-9 font-mono`}
-        />
-      </span>
-    </label>
-  );
+  return <CampoDinheiro name="valor" rotulo={titulo} defaultCentavos={defaultValue} required classeCampo={campo} classeRotulo={rotulo} />;
 }
 
 function CamposGasto({ g, projetos }: { g?: Gasto; projetos: ProjetoOpcao[] }) {
@@ -94,8 +74,6 @@ function CamposGasto({ g, projetos }: { g?: Gasto; projetos: ProjetoOpcao[] }) {
 }
 
 const fmtPct = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
-const textoTaxa = (r: Recebimento) =>
-  r.taxa_pct !== null ? `${fmtPct.format(r.taxa_pct)}%` : r.taxa_centavos ? valorNoCampo(r.taxa_centavos) : "";
 
 function CamposRecebimento({ r, projetos }: { r?: Recebimento; projetos: ProjetoOpcao[] }) {
   return (
@@ -112,20 +90,15 @@ function CamposRecebimento({ r, projetos }: { r?: Recebimento; projetos: Projeto
         />
       </label>
       <CampoValor defaultValue={r?.valor_centavos} titulo="Valor total" />
-      <label>
-        <span className={rotulo}>Taxa da plataforma (opcional)</span>
-        <input
-          name="taxa"
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="Ex.: 4,99% ou 2,50"
-          maxLength={16}
-          pattern="[0-9., %]*"
-          title="Em reais (2,50) ou em porcentagem (4,99%)"
-          defaultValue={r ? textoTaxa(r) : undefined}
-          className={`${campo} font-mono`}
-        />
-      </label>
+      <CampoDinheiro
+        name="taxa"
+        rotulo="Taxa da plataforma (opcional)"
+        porcentagem
+        defaultCentavos={r && r.taxa_pct === null ? r.taxa_centavos : null}
+        defaultPct={r?.taxa_pct}
+        classeCampo={campo}
+        classeRotulo={rotulo}
+      />
       <label>
         <span className={rotulo}>Quem paga (opcional)</span>
         <input name="pagador" defaultValue={r?.pagador} placeholder="Nome do cliente" maxLength={80} className={campo} />

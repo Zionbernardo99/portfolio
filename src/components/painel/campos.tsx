@@ -535,3 +535,105 @@ export function Cores({ name, defaultValue = [], rotulo = "Cores da marca" }: { 
     </div>
   );
 }
+
+// ─── Dinheiro ──────────────────────────────────────────────────────────────
+
+const fmtNumero = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** Os dígitos viram centavos: 9 → 0,09; 946 → 9,46. */
+const formatar = (centavos: number | null) => (centavos === null ? "" : fmtNumero.format(centavos / 100));
+
+/**
+ * Campo de valor em reais que já formata enquanto digita, como no app do
+ * banco. Com `porcentagem`, ganha a troca entre R$ e % (taxa da plataforma).
+ * O que vai no formulário é "9,46" ou "4,99%", num campo escondido.
+ */
+export function CampoDinheiro({
+  name,
+  rotulo,
+  defaultCentavos,
+  defaultPct,
+  porcentagem = false,
+  required = false,
+  classeCampo,
+  classeRotulo,
+}: {
+  name: string;
+  rotulo: string;
+  defaultCentavos?: number | null;
+  defaultPct?: number | null;
+  porcentagem?: boolean;
+  required?: boolean;
+  classeCampo: string;
+  classeRotulo: string;
+}) {
+  const inicial = () => ({
+    pct: porcentagem && defaultPct != null,
+    centavos: defaultPct != null ? Math.round(defaultPct * 100) : defaultCentavos || null,
+  });
+  const [estado, setEstado] = useState(inicial);
+  const campo = useRef<HTMLInputElement>(null);
+  const id = useId();
+
+  // O formulário limpa sozinho depois de salvar: o campo volta junto.
+  useEffect(() => {
+    const form = campo.current?.form;
+    if (!form) return;
+    const voltar = () => setEstado(inicial());
+    form.addEventListener("reset", voltar);
+    return () => form.removeEventListener("reset", voltar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const maximo = estado.pct ? 9999 : 1_000_000_000;
+  const mudar = (texto: string) => {
+    const digitos = texto.replace(/\D/g, "").replace(/^0+/, "").slice(0, 10);
+    const c = digitos ? Number(digitos) : null;
+    if (c !== null && c > maximo) return;
+    setEstado((e) => ({ ...e, centavos: c }));
+  };
+  const enviado = estado.centavos === null ? "" : `${formatar(estado.centavos)}${estado.pct ? "%" : ""}`;
+  const trocar = (pct: boolean) => {
+    setEstado((e) => ({ pct, centavos: pct && e.centavos !== null && e.centavos > 9999 ? null : e.centavos }));
+    campo.current?.focus();
+  };
+
+  return (
+    <div>
+      <label htmlFor={id} className={classeRotulo}>
+        {rotulo}
+      </label>
+      <span className="relative block">
+        {!estado.pct && <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-apagado">R$</span>}
+        <input
+          ref={campo}
+          id={id}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="0,00"
+          required={required}
+          value={formatar(estado.centavos)}
+          onChange={(e) => mudar(e.target.value)}
+          className={`${classeCampo} ${estado.pct ? "" : "pl-9"} font-mono tabular-nums ${porcentagem ? "pr-[5.5rem]" : ""}`}
+        />
+        {porcentagem && (
+          <span className="absolute inset-y-1 right-1 flex rounded-lg border border-borda bg-black/20 p-0.5 text-xs" role="group" aria-label="Taxa em">
+            {[false, true].map((pct) => (
+              <button
+                key={String(pct)}
+                type="button"
+                aria-pressed={estado.pct === pct}
+                onClick={() => trocar(pct)}
+                className={`rounded-md px-2 font-medium transition-colors duration-150 ${
+                  estado.pct === pct ? "bg-white/[0.1] text-texto" : "text-apagado hover:text-texto"
+                }`}
+              >
+                {pct ? "%" : "R$"}
+              </button>
+            ))}
+          </span>
+        )}
+        <input type="hidden" name={name} value={enviado} />
+      </span>
+    </div>
+  );
+}
