@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, HandCoins, Pencil, Power, Receipt, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarClock, Check, CircleDollarSign, HandCoins, Pencil, Power, Receipt, Trash2, Undo2, X } from "lucide-react";
 import {
   criarGasto,
   criarRecebimento,
@@ -7,10 +7,11 @@ import {
   editarRecebimento,
   encerrarGasto,
   excluirGasto,
+  adicionarParte,
   excluirParte,
   excluirRecebimento,
+  marcarParte,
   marcarRecebido,
-  receberParte,
 } from "@/app/painel/acoes";
 import { FREQUENCIAS, type Gasto, type Recebimento } from "@/painel/dinheiro";
 import { BotaoAcao, Confirmar, Enviar, FormAcao } from "./cliente";
@@ -142,7 +143,7 @@ export function NovoRecebimento({ projetos }: { projetos: ProjetoOpcao[] }) {
   return (
     <JanelaForm
       titulo="Anotar recebimento"
-      sub="Um pagamento que já entrou ou que ainda vai entrar. Se vai pagar parcelado, anote o total e depois use “Recebi uma parte”."
+      sub="Um pagamento que já entrou ou que ainda vai entrar. Se for parcelado, anote o total e depois abra “Parcelas”."
       icone={<ArrowDownLeft className="size-5" />}
       classeBotao={botao}
       botao={
@@ -193,74 +194,162 @@ const recente = (d: Date | string) => Date.now() - new Date(d).getTime() < 20_00
 const classeAcoes =
   "flex items-center gap-1 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100";
 
-/** Janela para anotar uma parte de um pagamento parcelado. */
-function ReceberParte({ r }: { r: Recebimento }) {
+const opcoesVezes: Opcao[] = Array.from({ length: 12 }, (_, i) => ({
+  valor: String(i + 1),
+  rotulo: i === 0 ? "Só esta" : `${i + 1} vezes, todo mês`,
+}));
+
+/** Uma parcela na janela: entrou (verde), vai entrar ou está atrasada. */
+function LinhaParte({ x, n, numero }: { x: Recebimento["partes"][number]; n: number; numero: number }) {
+  const entrou = !!x.pago_em;
   return (
-    <JanelaForm
-      titulo="Recebi uma parte"
-      sub={`#${r.numero} ${r.descricao}: falta ${reais(r.falta_centavos)} de ${reais(r.valor_centavos)}.`}
-      icone={<HandCoins className="size-5" />}
-      classeBotao={`${botaoPequeno} whitespace-nowrap`}
-      botao={
-        <>
-          <HandCoins className="size-3" />
-          <span className="min-[400px]:hidden">Uma parte</span>
-          <span className="hidden min-[400px]:inline">Recebi uma parte</span>
-        </>
-      }
-    >
-      <FormAcao acao={receberParte} limparAoSalvar className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <input type="hidden" name="_recebimento" value={r.id} />
-        <CampoValor titulo="Quanto entrou" />
-        <Calendario name="pago_em" rotulo="Quando entrou" ariaLabel="Quando entrou" defaultValue={hojeIso()} placeholder="Hoje" />
-        <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
-          <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
-          <Enviar className={botao} pendente="Anotando…">
-            <Check className="size-4" /> Anotar parte
-          </Enviar>
-        </div>
-      </FormAcao>
-    </JanelaForm>
+    <li className="pn-linha flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-white/[0.03]">
+      <span
+        aria-hidden
+        className={`grid size-8 shrink-0 place-items-center rounded-full border ${
+          entrou
+            ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-300"
+            : x.atrasada
+              ? "border-rose-400/50 bg-rose-400/10 text-rose-300"
+              : "border-zinc-600 text-apagado"
+        }`}
+      >
+        {entrou ? <Check className="size-3.5" /> : <CalendarClock className="size-3.5" />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm text-texto">
+          <span className="mr-1.5 text-xs text-apagado">{n}ª</span>
+          <span className="font-mono tabular-nums">{reais(x.valor_centavos)}</span>
+        </p>
+        <p className={`text-[11px] ${entrou ? "text-emerald-300/90" : x.atrasada ? "font-medium text-rose-300" : "text-apagado"}`}>
+          {entrou ? `Entrou ${dataCurta(x.pago_em)}` : `${x.atrasada ? "Atrasada · venceu" : "Vence"} ${dataCurta(x.vencimento)}`}
+        </p>
+      </div>
+      <form action={marcarParte}>
+        <input type="hidden" name="_parte" value={x.id} />
+        <input type="hidden" name="recebida" value={entrou ? "nao" : "sim"} />
+        <BotaoAcao className={`${botaoPequeno} whitespace-nowrap`} title={entrou ? "Desfazer: ainda não entrou" : "Entrou hoje"}>
+          {entrou ? <Undo2 className="size-3" /> : <Check className="size-3" />}
+          <span className="sr-only min-[400px]:not-sr-only">{entrou ? "Desfazer" : "Recebi"}</span>
+        </BotaoAcao>
+      </form>
+      <form action={excluirParte}>
+        <input type="hidden" name="_parte" value={x.id} />
+        <Confirmar
+          pergunta={`Apagar a ${n}ª parcela (${reais(x.valor_centavos)}) do #${numero}?`}
+          className="grid size-8 place-items-center rounded-lg text-apagado hover:bg-white/[0.06] hover:text-rose-300"
+        >
+          <X className="size-3.5" />
+          <span className="sr-only">Apagar esta parcela</span>
+        </Confirmar>
+      </form>
+    </li>
   );
 }
 
-/** Quanto já entrou de um pagamento parcelado e cada parte, com data. */
-function Partes({ r }: { r: Recebimento }) {
+/** Resumo do parcelado na linha: quanto entrou, quanto falta e a próxima. */
+function ResumoParcelas({ r }: { r: Recebimento }) {
   const pago = !!r.pago_em;
   const parte = r.valor_centavos > 0 ? r.recebido_centavos / r.valor_centavos : 0;
+  const n = r.partes.length;
+  if (pago)
+    return (
+      <span className="block text-[11px] text-apagado">
+        Pago em {n + (r.pago_marcado ? 1 : 0)} parcelas · <span className="text-suave underline decoration-white/20 underline-offset-2">ver parcelas</span>
+      </span>
+    );
   return (
-    <div className="mt-2 max-w-md">
-      {!pago && (
-        <>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]" role="img" aria-label={`Já entrou ${Math.round(parte * 100)}%`}>
-            <div className="pn-barra h-full w-full rounded-full bg-emerald-400" style={{ scale: `${Math.max(parte, 0.015)} 1` }} />
-          </div>
-          <p className="mt-1.5 text-[11px] text-apagado">
-            Já entrou <span className="font-mono text-emerald-300">{reais(r.recebido_centavos)}</span> de {reais(r.valor_centavos)} · falta{" "}
-            <span className="font-mono text-amber-200">{reais(r.falta_centavos)}</span>
-          </p>
-        </>
+    <span className="block">
+      <span className="block h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+        <span className="pn-barra block h-full w-full rounded-full bg-emerald-400" style={{ scale: `${Math.max(parte, 0.015)} 1` }} />
+      </span>
+      <span className="mt-1.5 block text-[11px] text-apagado">
+        Já entrou <span className="font-mono text-emerald-300">{reais(r.recebido_centavos)}</span> · falta{" "}
+        <span className="font-mono text-amber-200">{reais(r.falta_centavos)}</span>
+      </span>
+      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-apagado">
+        {r.proxima && (
+          <span className={r.proxima.atrasada ? "font-medium text-rose-300" : ""}>
+            {r.proxima.atrasada ? "Parcela atrasada:" : "Próxima:"} <span className="font-mono">{reais(r.proxima.valor_centavos)}</span> em{" "}
+            {dataCurta(r.proxima.vencimento)}
+          </span>
+        )}
+        <span className="text-suave underline decoration-white/20 underline-offset-2">
+          ver {n} {n === 1 ? "parcela" : "parcelas"}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Janela das parcelas: a lista (o que entrou e o que vai entrar, com data) e
+ * o formulário para anotar mais. Fica aberta enquanto você mexe.
+ */
+function Parcelas({ r, comoResumo }: { r: Recebimento; comoResumo: boolean }) {
+  const pago = !!r.pago_em;
+  const livre = r.falta_centavos - r.planejado_centavos;
+  return (
+    <JanelaForm
+      titulo={`Parcelas do #${r.numero}`}
+      sub={`${r.descricao} · total ${reais(r.valor_centavos)} · já entrou ${reais(r.recebido_centavos)}${pago ? "" : ` · falta ${reais(r.falta_centavos)}`}`}
+      icone={<HandCoins className="size-5" />}
+      classeBotao={
+        comoResumo
+          ? "relative z-[2] mt-2 block w-full max-w-md cursor-pointer rounded-lg text-left [&:hover_.underline]:text-texto focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet-400/60"
+          : "relative z-[2] mt-1 inline-flex items-center gap-1 rounded-md py-1 text-[11px] text-apagado hover:text-texto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60"
+      }
+      botao={
+        comoResumo ? (
+          <ResumoParcelas r={r} />
+        ) : (
+          <>
+            <HandCoins className="size-3" /> Parcelar ou anotar entrada
+          </>
+        )
+      }
+    >
+      {r.partes.length > 0 ? (
+        <ol className="-mx-2 mb-5 grid gap-0.5">
+          {r.partes.map((x, i) => (
+            <LinhaParte key={x.id} x={x} n={i + 1} numero={r.numero} />
+          ))}
+        </ol>
+      ) : (
+        <p className="mb-5 rounded-xl border border-dashed border-borda px-4 py-3 text-sm text-apagado">
+          Nenhuma parcela ainda. Anote a entrada que já caiu e as que vão vir, cada uma com a data.
+        </p>
       )}
-      <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Partes que já entraram">
-        {r.partes.map((x, i) => (
-          <li key={x.id} className="flex items-center gap-1 rounded-full border border-borda bg-white/[0.03] py-0.5 pr-0.5 pl-2.5 text-[11px] text-suave">
-            <span className="text-apagado">{i + 1}ª</span>
-            <span className="font-mono text-texto tabular-nums">{reais(x.valor_centavos)}</span>
-            <span className="text-apagado">{dataCurta(x.pago_em)}</span>
-            <form action={excluirParte}>
-              <input type="hidden" name="_parte" value={x.id} />
-              <Confirmar
-                pergunta={`Apagar a ${i + 1}ª parte (${reais(x.valor_centavos)}) do #${r.numero}?`}
-                className="grid size-6 place-items-center rounded-full text-apagado hover:bg-white/[0.06] hover:text-rose-300"
-              >
-                <X className="size-3" />
-                <span className="sr-only">Apagar esta parte</span>
-              </Confirmar>
-            </form>
-          </li>
+      {!pago &&
+        (livre > 0 ? (
+          <FormAcao acao={adicionarParte} limparAoSalvar fecharJanela={false} className="grid grid-cols-1 gap-3 border-t border-borda pt-5 sm:grid-cols-3">
+            <input type="hidden" name="_recebimento" value={r.id} />
+            <p className="text-sm font-medium text-texto sm:col-span-3">
+              Anotar parcela <span className="font-normal text-apagado">· sem data marcada falta {reais(livre)}</span>
+            </p>
+            <CampoValor titulo="Valor" />
+            <Calendario name="data" rotulo="Dia" ariaLabel="Dia da parcela" defaultValue={hojeIso()} placeholder="Hoje" />
+            <Escolha name="vezes" rotulo="Repetir" defaultValue="1" opcoes={opcoesVezes} />
+            <p className="text-[11px] text-apagado sm:col-span-3">Dia de hoje ou antes: já entrou. Dia que ainda vai chegar: fica marcada para receber.</p>
+            <div className="flex justify-end gap-2 sm:col-span-3">
+              <FecharJanela className={botaoSecundario}>Fechar</FecharJanela>
+              <Enviar className={botao} pendente="Anotando…">
+                <Check className="size-4" /> Anotar parcela
+              </Enviar>
+            </div>
+          </FormAcao>
+        ) : (
+          <div className="flex items-center justify-between gap-3 border-t border-borda pt-5">
+            <p className="text-[11px] text-apagado">O resto já tem parcela marcada. Quando entrar, aperte “Recebi”.</p>
+            <FecharJanela className={botaoSecundario}>Fechar</FecharJanela>
+          </div>
         ))}
-      </ul>
-    </div>
+      {pago && (
+        <div className="flex justify-end border-t border-borda pt-5">
+          <FecharJanela className={botaoSecundario}>Fechar</FecharJanela>
+        </div>
+      )}
+    </JanelaForm>
   );
 }
 
@@ -274,7 +363,7 @@ export function LinhaRecebimento({ r, projetos }: { r: Recebimento; projetos: Pr
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2 sm:flex-nowrap">
         {pagoPorPartes ? (
           <span
-            title="Pago em partes. Para desfazer, apague uma parte."
+            title="Pago em parcelas. Para desfazer, abra as parcelas."
             className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border border-emerald-400/50 bg-emerald-400/15 text-emerald-300"
           >
             <Check className="size-4" />
@@ -307,7 +396,7 @@ export function LinhaRecebimento({ r, projetos }: { r: Recebimento; projetos: Pr
             {r.pagador && <span className="text-suave">{r.pagador}</span>}
             {pago ? (
               <span className="text-emerald-300/90">
-                {temPartes ? `Pago em ${r.partes.length + (r.pago_marcado ? 1 : 0)} partes · fechou ` : "Pagou "}
+                {temPartes ? "Fechou " : "Pagou "}
                 {dataCurta(r.pago_em)}
               </span>
             ) : r.vencimento ? (
@@ -326,13 +415,13 @@ export function LinhaRecebimento({ r, projetos }: { r: Recebimento; projetos: Pr
               </span>
             )}
           </div>
-          {temPartes && <Partes r={r} />}
+          {/* Sempre no mesmo lugar: assim a janela continua aberta quando entra a primeira parcela. */}
+          {(temPartes || !pago) && <Parcelas r={r} comoResumo={temPartes} />}
         </div>
 
         <div className="flex w-full shrink-0 items-center justify-between gap-2 min-[360px]:pl-12 sm:w-auto sm:flex-col sm:items-end sm:gap-1.5 sm:pl-0">
           <p className={`font-mono text-sm font-medium tabular-nums ${pago ? "text-emerald-300" : "text-texto"}`}>{reais(r.valor_centavos)}</p>
           <div className={classeAcoes}>
-            {!pago && <ReceberParte r={r} />}
             <form action={excluirRecebimento}>
               <input type="hidden" name="_recebimento" value={r.id} />
               <Confirmar pergunta={`Excluir o recebimento #${r.numero}?`} className={botaoPequeno}>

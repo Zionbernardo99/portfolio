@@ -3,7 +3,9 @@ import { Building2 } from "lucide-react";
 import { Abas } from "@/components/painel/abas";
 import { LinhaGasto, LinhaRecebimento, NovoGasto, NovoRecebimento, reais } from "@/components/painel/dinheiro";
 import { corDoNome, coresDoProjeto, LogoProjeto } from "@/components/painel/logo";
-import { CaixaMarca } from "@/components/painel/secao";
+import { CaixaMarca, Secao } from "@/components/painel/secao";
+import { COOKIE_RECOLHIDOS } from "@/components/painel/recolhidos";
+import { cookies } from "next/headers";
 import { Cartao, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos } from "@/painel/dados";
 import { faturamento, type LinhaProjeto } from "@/painel/dinheiro";
@@ -88,7 +90,8 @@ function LinhaDoProjeto({ l, maximo }: { l: LinhaProjeto; maximo: number }) {
 
 export default async function Faturamento({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const { ver } = await searchParams;
-  const [{ totais, porProjeto, gastos, recebimentos }, projetos] = await Promise.all([faturamento(), listarProjetos()]);
+  const [{ totais, porProjeto, gastos, recebimentos }, projetos, biscoitos] = await Promise.all([faturamento(), listarProjetos(), cookies()]);
+  const recolhidos = new Set((biscoitos.get(COOKIE_RECOLHIDOS)?.value ?? "").split("."));
   // Projeto do trabalho roda na estrutura da empresa: não entra aqui.
   const opcoes = projetos.filter((p) => p.tipo !== "trabalho").map((p) => ({ slug: p.slug, nome: p.nome }));
   const faltam = recebimentos.filter((r) => !r.pago_em);
@@ -168,10 +171,14 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
         </div>
       ) : (
         <>
-          <section className="mt-10">
-            <Subtitulo
+          <div className="mt-10">
+            <Secao
+              id="fat-projetos"
+              titulo="Por projeto"
+              quantos={porProjeto.length}
+              fechado={recolhidos.has("fat-projetos")}
               acao={
-                <span className="flex items-center gap-3 text-[11px] text-suave">
+                <span className="hidden items-center gap-3 text-[11px] text-suave sm:flex">
                   <span className="flex items-center gap-1.5">
                     <span className="size-2 rounded-full bg-emerald-400" aria-hidden /> Entrou
                   </span>
@@ -181,14 +188,13 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
                 </span>
               }
             >
-              Por projeto
-            </Subtitulo>
-            <ul className="grid gap-3 lg:grid-cols-2">
-              {porProjeto.map((l) => (
-                <LinhaDoProjeto key={l.chave} l={l} maximo={maximo} />
-              ))}
-            </ul>
-          </section>
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {porProjeto.map((l) => (
+                  <LinhaDoProjeto key={l.chave} l={l} maximo={maximo} />
+                ))}
+              </ul>
+            </Secao>
+          </div>
 
           <section className="mt-10">
             <Subtitulo>Pagamentos</Subtitulo>

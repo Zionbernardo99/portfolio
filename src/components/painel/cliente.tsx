@@ -14,11 +14,14 @@ export function FormAcao({
   children,
   className,
   limparAoSalvar = false,
+  fecharJanela = true,
 }: {
   acao: (estado: Estado, dados: FormData) => Promise<Estado>;
   children: ReactNode;
   className?: string;
   limparAoSalvar?: boolean;
+  /** Dentro de uma janela: fecha ao salvar (padrão) ou continua aberta. */
+  fecharJanela?: boolean;
 }) {
   const [estado, enviar] = useActionState(acao, null);
   const ref = useRef<HTMLFormElement>(null);
@@ -30,7 +33,7 @@ export function FormAcao({
   if (estado !== visto) {
     setVisto(estado);
     // Dentro de uma janela, o "salvo" aparece fora dela, depois que ela fecha.
-    const texto = estado?.erro ?? (janela ? undefined : estado?.ok);
+    const texto = estado?.erro ?? (janela && fecharJanela ? undefined : estado?.ok);
     setAviso(texto ? { id: (aviso?.id ?? 0) + 1, tipo: estado?.erro ? "erro" : "ok", texto, saindo: false } : null);
   }
 
@@ -39,8 +42,8 @@ export function FormAcao({
     if (!estado?.ok || tratado.current === estado) return;
     tratado.current = estado;
     if (limparAoSalvar) ref.current?.reset();
-    janela?.concluir(estado.ok);
-  }, [estado, limparAoSalvar, janela]);
+    if (fecharJanela) janela?.concluir(estado.ok);
+  }, [estado, limparAoSalvar, janela, fecharJanela]);
 
   // O "Salvo." some sozinho; o erro fica até a próxima tentativa.
   useEffect(() => {

@@ -541,8 +541,10 @@ export async function numerosGerais() {
       (select count(*)::int from tarefas t left join projetos p on p.id = t.projeto_id where t.situacao in ('a_fazer','fazendo') and t.prazo < ${hojeSql(s)} and (p.id is null or p.situacao <> 'arquivado')) as atrasadas,
       (select count(*)::int from tarefas where situacao = 'feita' and feita_em >= date_trunc('week', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo') as feitas_semana,
       (select count(*)::int from ideias where situacao in ('nova','pensando')) as ideias_novas,
-      (select count(*)::int from recebimentos r where r.pago_em is null and r.vencimento < ${hojeSql(s)}
-        and r.valor_centavos > (select coalesce(sum(x.valor_centavos), 0) from recebimento_partes x where x.recebimento_id = r.id)) as a_receber_atrasados`;
+      (select count(*)::int from recebimentos r where r.pago_em is null
+        and r.valor_centavos > (select coalesce(sum(x.valor_centavos), 0) from recebimento_partes x where x.recebimento_id = r.id and x.pago_em is not null)
+        and (r.vencimento < ${hojeSql(s)} or exists (select 1 from recebimento_partes x
+          where x.recebimento_id = r.id and x.pago_em is null and x.vencimento < ${hojeSql(s)}))) as a_receber_atrasados`;
   return n;
 }
 

@@ -353,15 +353,30 @@ export async function marcarRecebido(f: FormData) {
   atualizarTelas();
 }
 
-export async function receberParte(_: Estado, f: FormData): Promise<Estado> {
+/** Parcela pela tela: data de hoje ou antes já entrou; data futura vai entrar. */
+export async function adicionarParte(_: Estado, f: FormData): Promise<Estado> {
   await exigirDono();
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const dia = txt(f, "data") || hoje;
+  const vezes = Number(txt(f, "vezes") || 1);
   try {
-    await dinheiro.registrarParte(txt(f, "_recebimento") ?? "", { valor: txt(f, "valor") ?? "", pago_em: txt(f, "pago_em") || null }, "zion");
+    if (dia <= hoje && vezes > 1) throw new Error("Para repetir todo mês, escolha a data da primeira parcela que ainda vai entrar.");
+    await dinheiro.registrarParte(
+      txt(f, "_recebimento") ?? "",
+      { valor: txt(f, "valor") ?? "", ...(dia <= hoje ? { pago_em: dia } : { vencimento: dia, vezes }) },
+      "zion",
+    );
   } catch (e) {
     return { erro: mensagem(e) };
   }
   atualizarTelas();
-  return { ok: "Parte anotada." };
+  return { ok: dia <= hoje ? "Parcela anotada como recebida." : vezes > 1 ? `${vezes} parcelas marcadas.` : "Parcela marcada." };
+}
+
+export async function marcarParte(f: FormData) {
+  await exigirDono();
+  await dinheiro.marcarParte(txt(f, "_parte") ?? "", txt(f, "recebida") === "sim");
+  atualizarTelas();
 }
 
 export async function excluirParte(f: FormData) {

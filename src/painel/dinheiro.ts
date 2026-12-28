@@ -39,8 +39,14 @@ export type Gasto = DoProjeto & {
   criado_em: Date;
 };
 
-/** Uma parte que já entrou de um pagamento parcelado. */
-export type Parte = { id: string; valor_centavos: number; pago_em: string };
+/** Uma parcela: já entrou (pago_em) ou ainda vai entrar (vencimento). */
+export type Parte = {
+  id: string;
+  valor_centavos: number;
+  pago_em: string | null;
+  vencimento: string | null;
+  atrasada: boolean;
+};
 
 export type Recebimento = DoProjeto & {
   id: string;
@@ -57,6 +63,10 @@ export type Recebimento = DoProjeto & {
   /** Quanto já entrou: tudo, se quitado; senão, a soma das partes. */
   recebido_centavos: number;
   falta_centavos: number;
+  /** Quanto do que falta já tem parcela marcada com data. */
+  planejado_centavos: number;
+  /** A próxima parcela que ainda vai entrar. */
+  proxima: { valor_centavos: number; vencimento: string; atrasada: boolean } | null;
   /** Taxa do pagamento inteiro (ex.: Mercado Pago). */
   taxa_centavos: number;
   /** Quando a taxa foi dada em porcentagem. */
@@ -184,13 +194,20 @@ async function lerRecebimentos(filtro: { projeto?: string | null; numero?: strin
   const k = filtro.numero !== undefined ? chaveSql(String(filtro.numero)) : null;
   return s<Recebimento[]>`
     with r as (
-      select r.*, pt.partes, pt.soma,
+      select r.*, pt.partes, pt.soma, pt.planejado, pt.proxima, pt.parte_atrasada,
         coalesce(r.pago_em, case when pt.soma >= r.valor_centavos then pt.ultima end) as quitado_em
       from recebimentos r
       cross join lateral (
-        select coalesce(sum(x.valor_centavos), 0)::int as soma, max(x.pago_em) as ultima,
+        select coalesce(sum(x.valor_centavos) filter (where x.pago_em is not null), 0)::int as soma,
+          coalesce(sum(x.valor_centavos) filter (where x.pago_em is null), 0)::int as planejado,
+          max(x.pago_em) as ultima,
+          bool_or(x.pago_em is null and x.vencimento < ${hojeSql(s)}) as parte_atrasada,
+          (array_agg(json_build_object('valor_centavos', x.valor_centavos::int, 'vencimento', to_char(x.vencimento, 'YYYY-MM-DD'),
+            'atrasada', x.vencimento < ${hojeSql(s)}) order by x.vencimento) filter (where x.pago_em is null))[1] as proxima,
           coalesce(json_agg(json_build_object('id', x.id, 'valor_centavos', x.valor_centavos::int,
-            'pago_em', to_char(x.pago_em, 'YYYY-MM-DD')) order by x.pago_em, x.criado_em) filter (where x.id is not null), '[]') as partes
+            'pago_em', to_char(x.pago_em, 'YYYY-MM-DD'), 'vencimento', to_char(x.vencimento, 'YYYY-MM-DD'),
+            'atrasada', x.pago_em is null and x.vencimento < ${hojeSql(s)})
+            order by coalesce(x.pago_em, x.vencimento), x.criado_em) filter (where x.id is not null), '[]') as partes
         from recebimento_partes x where x.recebimento_id = r.id
       ) pt
     )
@@ -200,9 +217,11 @@ async function lerRecebimentos(filtro: { projeto?: string | null; numero?: strin
       r.partes,
       (case when r.quitado_em is not null then r.valor_centavos else r.soma end)::int as recebido_centavos,
       (case when r.quitado_em is not null then 0 else r.valor_centavos - r.soma end)::int as falta_centavos,
+      (case when r.quitado_em is not null then 0 else r.planejado end)::int as planejado_centavos,
+      case when r.quitado_em is null then r.proxima end as proxima,
       (case when r.taxa_pct is not null then round(r.valor_centavos * r.taxa_pct / 100) else r.taxa_centavos end)::int as taxa_centavos,
       r.taxa_pct::float8 as taxa_pct,
-      (r.quitado_em is null and r.vencimento < ${hojeSql(s)}) as atrasado,
+      (r.quitado_em is null and (r.vencimento < ${hojeSql(s)} or coalesce(r.parte_atrasada, false))) as atrasado,
       r.criado_por, r.criado_em
     from r left join projetos p on p.id = r.projeto_id
     where (${pid}::uuid is null or r.projeto_id = ${pid})
@@ -380,7 +399,7 @@ export async function atualizarRecebimento(
   if (d.pagador !== undefined) campos.pagador = d.pagador;
   if (d.valor !== undefined) {
     const partes = atual.partes.reduce((t, x) => t + x.valor_centavos, 0);
-    if (d.valor < partes) throw new Error(`O total não pode ser menor que o que já entrou em partes (${emReais(partes)}).`);
+    if (d.valor < partes) throw new Error(`O total não pode ser menor que a soma das parcelas (${emReais(partes)}).`);
     campos.valor_centavos = d.valor;
   }
   if (d.taxa !== undefined) {
@@ -401,35 +420,77 @@ const emReais = (c: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(c / 100);
 
 /**
- * Recebeu tudo hoje. Se já tinha partes, entra uma última parte com o que
- * faltava, para o histórico mostrar cada pagamento. Desfazer só tira a
- * marcação de "pagou tudo"; partes se apagam uma a uma.
+ * Recebeu tudo hoje. Com parcelas: as que faltavam entram hoje e, se ainda
+ * sobrar valor sem parcela, entra uma última com o resto. Desfazer só tira a
+ * marcação de "pagou tudo"; parcelas se desfazem uma a uma.
  */
 export async function marcarRecebido(chave: string | number, recebido: boolean) {
   const atual = await umRecebimento(chave);
   const s = sql();
   if (recebido && atual.partes.length && atual.falta_centavos > 0) {
-    await registrarParte(atual.id, { valor: atual.falta_centavos / 100 }, "zion");
+    await s`update recebimento_partes set pago_em = ${hojeSql(s)} where recebimento_id = ${atual.id} and pago_em is null`;
+    const resto = atual.falta_centavos - atual.planejado_centavos;
+    if (resto > 0) await registrarParte(atual.id, { valor: resto / 100 }, "zion");
   } else {
     await s`update recebimentos set pago_em = case when ${recebido} then ${hojeSql(s)} end where id = ${atual.id}`;
   }
   return umRecebimento(atual.id);
 }
 
-export const esquemaParte = z.object({ valor, pago_em: dataOpc });
+export const esquemaParte = z.object({
+  valor,
+  /** Já entrou neste dia. */
+  pago_em: dataOpc,
+  /** Vai entrar neste dia (parcela futura). */
+  vencimento: dataOpc,
+  /** Repete todo mês, a partir do vencimento. */
+  vezes: z.coerce.number().int().min(1).max(24).optional(),
+});
 
-/** Uma parte que o cliente pagou (pagamento parcelado). Sem data, é hoje. */
+/**
+ * Anota parcelas. Com pago_em, já entrou; com vencimento, vai entrar (e com
+ * vezes, repete todo mês). Sem nenhuma data, entrou hoje.
+ */
 export async function registrarParte(chave: string | number, entrada: z.input<typeof esquemaParte>, autor: Autor) {
   const atual = await umRecebimento(chave);
   const d = esquemaParte.parse(entrada);
   if (atual.pago_em) throw new Error(`O #${atual.numero} já está todo pago.`);
-  if (d.valor > atual.falta_centavos)
-    throw new Error(`Passa do total: falta só ${emReais(atual.falta_centavos)} do #${atual.numero}.`);
+  const vezes = d.pago_em || !d.vencimento ? 1 : (d.vezes ?? 1);
+  const livre = atual.falta_centavos - atual.planejado_centavos;
+  if (d.valor * vezes > livre) {
+    throw new Error(
+      livre <= 0
+        ? `O resto do #${atual.numero} já tem parcelas marcadas. Marque a parcela como recebida ou apague uma.`
+        : `Passa do total: sem parcela marcada falta só ${emReais(livre)} do #${atual.numero}.`,
+    );
+  }
   const s = sql();
-  await s`
-    insert into recebimento_partes (recebimento_id, valor_centavos, pago_em, criado_por)
-    values (${atual.id}, ${d.valor}, coalesce(${d.pago_em ?? null}::date, ${hojeSql(s)}), ${autor})`;
+  if (d.pago_em || !d.vencimento) {
+    await s`
+      insert into recebimento_partes (recebimento_id, valor_centavos, pago_em, criado_por)
+      values (${atual.id}, ${d.valor}, coalesce(${d.pago_em ?? null}::date, ${hojeSql(s)}), ${autor})`;
+  } else {
+    await s`
+      insert into recebimento_partes (recebimento_id, valor_centavos, vencimento, criado_por)
+      select ${atual.id}, ${d.valor}, (${d.vencimento}::date + make_interval(months => i))::date, ${autor}
+      from generate_series(0, ${vezes - 1}::int) i`;
+  }
   return umRecebimento(atual.id);
+}
+
+/** Parcela futura que entrou (no dia dado, ou hoje), ou desfazer isso. */
+export async function marcarParte(id: string, recebida: boolean, dia?: string | null) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Parcela não encontrada.");
+  if (dia && !/^\d{4}-\d{2}-\d{2}$/.test(dia)) throw new Error("Data no formato AAAA-MM-DD");
+  const s = sql();
+  // Ao desfazer, a data em que entrou vira o vencimento, se não tinha.
+  const [x] = await s<{ recebimento_id: string }[]>`
+    update recebimento_partes set
+      pago_em = case when ${recebida} then coalesce(${dia ?? null}::date, ${hojeSql(s)}) end,
+      vencimento = case when ${recebida} then vencimento else coalesce(vencimento, pago_em) end
+    where id = ${id} returning recebimento_id`;
+  if (!x) throw new Error("Parcela não encontrada.");
+  return umRecebimento(x.recebimento_id);
 }
 
 export async function excluirParte(id: string) {
