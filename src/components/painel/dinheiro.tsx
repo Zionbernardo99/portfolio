@@ -1,0 +1,347 @@
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, Check, CircleDollarSign, Pencil, Power, Receipt, Trash2, Undo2 } from "lucide-react";
+import {
+  criarGasto,
+  criarRecebimento,
+  editarGasto,
+  editarRecebimento,
+  encerrarGasto,
+  excluirGasto,
+  excluirRecebimento,
+  marcarRecebido,
+} from "@/app/painel/acoes";
+import { FREQUENCIAS, type Gasto, type Recebimento } from "@/painel/dinheiro";
+import { BotaoAcao, Confirmar, Enviar, FormAcao } from "./cliente";
+import { Calendario, Escolha, type Opcao } from "./campos";
+import { FecharJanela, JanelaForm } from "./janela";
+import { LogoProjeto } from "./logo";
+import { botao, botaoPequeno, botaoSecundario, campo, dataCurta, hojeIso, quando, rotulo } from "./ui";
+
+const fmtReais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const fmtCurto = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+/** Sempre sem sinal: quem diz se é lucro ou prejuízo é o texto ao lado. */
+export const reais = (centavos: number, curto = false) =>
+  (curto && Math.abs(centavos) >= 100_000 ? fmtCurto : fmtReais).format(Math.abs(centavos) / 100);
+
+const valorNoCampo = (centavos: number) => (centavos / 100).toFixed(2).replace(".", ",");
+
+const MESES = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
+const mesAno = (iso: string) => {
+  const [a, m] = iso.split("-").map(Number);
+  return `${MESES[m - 1]} ${a}`;
+};
+
+export type ProjetoOpcao = { slug: string; nome: string };
+const opcoesProjeto = (projetos: ProjetoOpcao[]): Opcao[] => [
+  { valor: "", rotulo: "Geral (todos os projetos)" },
+  ...projetos.map((p) => ({ valor: p.slug, rotulo: p.nome })),
+];
+const opcoesFrequencia: Opcao[] = FREQUENCIAS.map((f) => ({
+  valor: f,
+  rotulo: f === "unico" ? "Pago uma vez só" : f === "mensal" ? "Todo mês" : "Todo ano",
+  cor: f === "unico" ? "bg-zinc-400" : f === "mensal" ? "bg-cyan-400" : "bg-violet-400",
+}));
+
+function CampoValor({ defaultValue }: { defaultValue?: number }) {
+  return (
+    <label>
+      <span className={rotulo}>Valor</span>
+      <span className="relative block">
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-apagado">R$</span>
+        <input
+          name="valor"
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0,00"
+          required
+          maxLength={16}
+          pattern="[0-9., ]+"
+          title="Só números, por exemplo 49,90"
+          defaultValue={defaultValue ? valorNoCampo(defaultValue) : undefined}
+          className={`${campo} pl-9 font-mono`}
+        />
+      </span>
+    </label>
+  );
+}
+
+function CamposGasto({ g, projetos }: { g?: Gasto; projetos: ProjetoOpcao[] }) {
+  return (
+    <>
+      <label className="sm:col-span-2">
+        <span className={rotulo}>O que é</span>
+        <input
+          name="descricao"
+          defaultValue={g?.descricao}
+          placeholder="Ex.: domínio .com.br, VPS, plano do Supabase"
+          maxLength={200}
+          required
+          className={campo}
+        />
+      </label>
+      <CampoValor defaultValue={g?.valor_centavos} />
+      <Escolha name="frequencia" rotulo="De quanto em quanto tempo" defaultValue={g?.frequencia ?? "mensal"} opcoes={opcoesFrequencia} />
+      <div className="sm:col-span-2">
+        <Escolha name="projeto" rotulo="Projeto" defaultValue={g?.projeto_slug ?? ""} opcoes={opcoesProjeto(projetos)} />
+      </div>
+      <Calendario name="inicio" rotulo="Começou em" ariaLabel="Começou em" defaultValue={g?.inicio ?? hojeIso()} placeholder="Escolha o dia" />
+      <Calendario name="fim" rotulo="Parou em (se parou)" ariaLabel="Parou em" defaultValue={g?.fim} placeholder="Ainda pago" />
+    </>
+  );
+}
+
+function CamposRecebimento({ r, projetos }: { r?: Recebimento; projetos: ProjetoOpcao[] }) {
+  return (
+    <>
+      <label className="sm:col-span-2">
+        <span className={rotulo}>Do que é</span>
+        <input
+          name="descricao"
+          defaultValue={r?.descricao}
+          placeholder="Ex.: entrada do site, mensalidade de janeiro"
+          maxLength={200}
+          required
+          className={campo}
+        />
+      </label>
+      <CampoValor defaultValue={r?.valor_centavos} />
+      <label>
+        <span className={rotulo}>Quem paga (opcional)</span>
+        <input name="pagador" defaultValue={r?.pagador} placeholder="Nome do cliente" maxLength={80} className={campo} />
+      </label>
+      <div className="sm:col-span-2">
+        <Escolha name="projeto" rotulo="Projeto" defaultValue={r?.projeto_slug ?? ""} opcoes={opcoesProjeto(projetos)} />
+      </div>
+      <Calendario name="vencimento" rotulo="Vence em" ariaLabel="Vence em" defaultValue={r?.vencimento} placeholder="Sem data" />
+      <Calendario name="pago_em" rotulo="Pagou em" ariaLabel="Pagou em" defaultValue={r?.pago_em} placeholder="Ainda não pagou" />
+    </>
+  );
+}
+
+// ─── Botões do topo ────────────────────────────────────────────────────────
+
+export function NovoGasto({ projetos }: { projetos: ProjetoOpcao[] }) {
+  return (
+    <JanelaForm
+      titulo="Anotar gasto"
+      sub="Domínio, servidor, plano pago… Se repete, ele entra sozinho na conta de cada mês."
+      icone={<ArrowUpRight className="size-5" />}
+      classeBotao={botaoSecundario}
+      botao={
+        <>
+          <ArrowUpRight className="size-4 text-rose-300" /> Anotar gasto
+        </>
+      }
+    >
+      <FormAcao acao={criarGasto} limparAoSalvar className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <CamposGasto projetos={projetos} />
+        <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
+          <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
+          <Enviar className={botao} pendente="Anotando…">
+            <Check className="size-4" /> Anotar gasto
+          </Enviar>
+        </div>
+      </FormAcao>
+    </JanelaForm>
+  );
+}
+
+export function NovoRecebimento({ projetos }: { projetos: ProjetoOpcao[] }) {
+  return (
+    <JanelaForm
+      titulo="Anotar recebimento"
+      sub="Um pagamento que já entrou ou que ainda vai entrar. Se ainda não pagou, deixe a data de pagamento em branco."
+      icone={<ArrowDownLeft className="size-5" />}
+      classeBotao={botao}
+      botao={
+        <>
+          <ArrowDownLeft className="size-4" /> Anotar recebimento
+        </>
+      }
+    >
+      <FormAcao acao={criarRecebimento} limparAoSalvar className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <CamposRecebimento projetos={projetos} />
+        <div className="mt-2 flex justify-end gap-2 sm:col-span-2">
+          <FecharJanela className={botaoSecundario}>Cancelar</FecharJanela>
+          <Enviar className={botao} pendente="Anotando…">
+            <Check className="size-4" /> Anotar recebimento
+          </Enviar>
+        </div>
+      </FormAcao>
+    </JanelaForm>
+  );
+}
+
+// ─── Linhas ────────────────────────────────────────────────────────────────
+
+function DoProjeto({ nome, slug, logo }: { nome: string | null; slug: string | null; logo: string | null }) {
+  if (!slug || !nome) return <span>Geral</span>;
+  return (
+    <Link href={`/painel/projetos/${slug}`} className="relative z-[2] inline-flex items-center gap-1.5 hover:text-texto">
+      <LogoProjeto logo={logo} nome={nome} tamanho={16} />
+      {nome}
+    </Link>
+  );
+}
+
+function Editar({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="pn-sanfona mt-1 sm:ml-12">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-1.5 text-[11px] text-apagado hover:text-texto">
+        <Pencil className="size-3" /> Editar
+      </summary>
+      {children}
+    </details>
+  );
+}
+
+const recente = (d: Date | string) => Date.now() - new Date(d).getTime() < 20_000;
+
+export function LinhaRecebimento({ r, projetos }: { r: Recebimento; projetos: ProjetoOpcao[] }) {
+  const pago = !!r.pago_em;
+  return (
+    <li className="pn-linha group relative rounded-xl border border-transparent px-2 py-2.5 hover:border-borda hover:bg-white/[0.02]" data-nova={recente(r.criado_em) ? "" : undefined}>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 sm:flex-nowrap">
+        <form action={marcarRecebido}>
+          <input type="hidden" name="_recebimento" value={r.id} />
+          <input type="hidden" name="recebido" value={pago ? "nao" : "sim"} />
+          <BotaoAcao
+            title={pago ? "Desfazer: ainda não pagou" : "Recebi hoje"}
+            className={`pn-check relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border ${
+              pago
+                ? "border-emerald-400/50 bg-emerald-400/15 text-emerald-300"
+                : "border-zinc-600 text-apagado hover:border-emerald-400 hover:text-emerald-300"
+            }`}
+          >
+            {pago ? <Check className="size-4" /> : <CircleDollarSign className="size-4" />}
+            <span className="sr-only">{pago ? `Desfazer o pagamento de ${r.descricao}` : `Marcar ${r.descricao} como recebido`}</span>
+          </BotaoAcao>
+        </form>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p className="text-sm text-texto">
+              <span className="mr-1.5 font-mono text-xs text-apagado">#{r.numero}</span>
+              {r.descricao}
+            </p>
+            <p className={`font-mono text-sm font-medium tabular-nums ${pago ? "text-emerald-300" : "text-texto"}`}>{reais(r.valor_centavos)}</p>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-apagado">
+            <DoProjeto nome={r.projeto_nome} slug={r.projeto_slug} logo={r.projeto_logo} />
+            {r.pagador && <span className="text-suave">{r.pagador}</span>}
+            {pago ? (
+              <span className="text-emerald-300/90">Pagou {dataCurta(r.pago_em)}</span>
+            ) : r.vencimento ? (
+              <span className={r.atrasado ? "font-medium text-rose-300" : ""}>
+                {r.atrasado ? "Atrasado · venceu " : "Vence "}
+                {dataCurta(r.vencimento)}
+              </span>
+            ) : (
+              <span>Sem data</span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:absolute sm:top-2 sm:right-2 sm:hidden sm:w-auto sm:rounded-lg sm:bg-superficie sm:p-0.5 sm:shadow-lg sm:group-hover:flex sm:group-focus-within:flex">
+          <form action={excluirRecebimento}>
+            <input type="hidden" name="_recebimento" value={r.id} />
+            <Confirmar pergunta={`Excluir o recebimento #${r.numero}?`} className={botaoPequeno}>
+              <Trash2 className="size-3" />
+              <span className="sr-only">Excluir</span>
+            </Confirmar>
+          </form>
+        </div>
+      </div>
+      <Editar>
+        <FormAcao acao={editarRecebimento} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <input type="hidden" name="_recebimento" value={r.id} />
+          <CamposRecebimento r={r} projetos={projetos} />
+          <div className="flex justify-end sm:col-span-2">
+            <Enviar className={botao}>Salvar</Enviar>
+          </div>
+        </FormAcao>
+      </Editar>
+    </li>
+  );
+}
+
+export function LinhaGasto({ g, projetos }: { g: Gasto; projetos: ProjetoOpcao[] }) {
+  const repete = g.frequencia !== "unico";
+  const futuro = g.inicio > hojeIso();
+  return (
+    <li className="pn-linha group relative rounded-xl border border-transparent px-2 py-2.5 hover:border-borda hover:bg-white/[0.02]" data-nova={recente(g.criado_em) ? "" : undefined}>
+      <div className="flex flex-wrap items-start gap-x-3 gap-y-1 sm:flex-nowrap">
+        <span
+          aria-hidden
+          className={`mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border ${
+            g.ativo ? "border-rose-400/40 bg-rose-400/10 text-rose-300" : "border-zinc-700 text-apagado"
+          }`}
+        >
+          <Receipt className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p className={`text-sm ${g.ativo || !repete ? "text-texto" : "text-apagado"}`}>
+              <span className="mr-1.5 font-mono text-xs text-apagado">#{g.numero}</span>
+              {g.descricao}
+            </p>
+            <p className="font-mono text-sm font-medium tabular-nums text-texto">
+              {reais(g.valor_centavos)}
+              {repete && <span className="ml-1 font-sans text-[11px] font-normal text-apagado">{g.frequencia === "mensal" ? "por mês" : "por ano"}</span>}
+            </p>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-apagado">
+            <DoProjeto nome={g.projeto_nome} slug={g.projeto_slug} logo={g.projeto_logo} />
+            {!repete ? (
+              <span>Pago uma vez em {dataCurta(g.inicio)}</span>
+            ) : futuro ? (
+              <span>Começa em {dataCurta(g.inicio)}</span>
+            ) : g.ativo ? (
+              <span>Desde {mesAno(g.inicio)}</span>
+            ) : (
+              <span>
+                De {mesAno(g.inicio)} até {mesAno(g.fim ?? g.inicio)}
+              </span>
+            )}
+            {repete && g.vezes > 0 && (
+              <span>
+                Já saiu <span className="font-mono text-suave">{reais(g.total_centavos)}</span>
+              </span>
+            )}
+            {g.criado_por === "claude" && <span>Anotado pelo <span className="text-orange-300/90">Claude</span> · {quando(g.criado_em)}</span>}
+          </div>
+        </div>
+
+        <div className="flex w-full shrink-0 items-center justify-end gap-1 sm:absolute sm:top-2 sm:right-2 sm:hidden sm:w-auto sm:rounded-lg sm:bg-superficie sm:p-0.5 sm:shadow-lg sm:group-hover:flex sm:group-focus-within:flex">
+          {repete && !futuro && (
+            <form action={encerrarGasto}>
+              <input type="hidden" name="_gasto" value={g.id} />
+              {!g.ativo && <input type="hidden" name="reabrir" value="1" />}
+              <BotaoAcao className={botaoPequeno} title={g.ativo ? "Parei de pagar hoje" : "Voltei a pagar"}>
+                {g.ativo ? <Power className="size-3" /> : <Undo2 className="size-3" />}
+                {g.ativo ? "Parei de pagar" : "Voltei a pagar"}
+              </BotaoAcao>
+            </form>
+          )}
+          <form action={excluirGasto}>
+            <input type="hidden" name="_gasto" value={g.id} />
+            <Confirmar pergunta={`Excluir o gasto #${g.numero}?`} className={botaoPequeno}>
+              <Trash2 className="size-3" />
+              <span className="sr-only">Excluir</span>
+            </Confirmar>
+          </form>
+        </div>
+      </div>
+      <Editar>
+        <FormAcao acao={editarGasto} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <input type="hidden" name="_gasto" value={g.id} />
+          <CamposGasto g={g} projetos={projetos} />
+          <div className="flex justify-end sm:col-span-2">
+            <Enviar className={botao}>Salvar</Enviar>
+          </div>
+        </FormAcao>
+      </Editar>
+    </li>
+  );
+}

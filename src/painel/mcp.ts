@@ -2,6 +2,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z, ZodError } from "zod";
 import * as dados from "./dados";
+import * as dinheiro from "./dinheiro";
 import { lerGithub, lerTudo, type Recurso } from "./servicos";
 
 /**
@@ -27,7 +28,14 @@ Regras:
 - Excluir só quando o Zion pedir; prefira cancelar a tarefa ou arquivar o projeto.
 - Os campos do portfólio (portfolio, destaque, capa, imagens, funcionalidades e descrição de projeto com portfolio ligado) aparecem no site público: só mude quando o Zion pedir, e nunca coloque dados pessoais, senhas, chaves, endereço ou telefone.
 - Projeto do tipo "trabalho" roda na estrutura da empresa onde o Zion trabalha: não ligue repositório, hospedagem nem banco a ele.
-- Datas no formato AAAA-MM-DD, no fuso de Florianópolis.`;
+- Datas no formato AAAA-MM-DD, no fuso de Florianópolis.
+
+Faturamento (gastos e recebimentos, em reais):
+- Gasto: o que o Zion paga por um projeto (domínio, servidor, plano pago). Se repete todo mês ou todo ano, use a frequência certa: a conta de cada mês entra sozinha. Gasto que serve todos os projetos (ex.: a VPS) vai sem projeto.
+- Recebimento: dinheiro que um cliente pagou ou ainda vai pagar. Sem pago_em, fica como "falta receber".
+- Só registre valores que o Zion falou. Nunca invente valor, data nem cliente; se faltar o valor, pergunte.
+- Quando ele disser que parou de pagar algo, preencha o fim do gasto em vez de excluir.
+- Projeto do tipo "trabalho" não entra no faturamento.`;
 
 type Ferramenta = {
   nome: string;
@@ -108,6 +116,29 @@ const limparIdeia = (i: dados.Ideia) => ({
   projeto: i.projeto_slug ?? undefined,
   criada_por: i.criada_por,
   criada_em: i.criado_em,
+});
+
+const limparGasto = (g: dinheiro.Gasto) => ({
+  numero: g.numero,
+  projeto: g.projeto_slug ?? "(geral)",
+  descricao: g.descricao,
+  valor: g.valor_centavos / 100,
+  frequencia: g.frequencia,
+  inicio: g.inicio,
+  fim: g.fim ?? undefined,
+  ja_saiu: g.total_centavos / 100,
+  ativo: g.ativo,
+});
+
+const limparRecebimento = (r: dinheiro.Recebimento) => ({
+  numero: r.numero,
+  projeto: r.projeto_slug ?? "(geral)",
+  descricao: r.descricao,
+  pagador: r.pagador || undefined,
+  valor: r.valor_centavos / 100,
+  vencimento: r.vencimento ?? undefined,
+  pago_em: r.pago_em ?? undefined,
+  situacao: r.pago_em ? "pago" : r.atrasado ? "atrasado" : "falta receber",
 });
 
 function mexeu(portfolio = false) {
@@ -515,6 +546,167 @@ export const FERRAMENTAS: Ferramenta[] = [
     entrada: z.object({ quantos: z.number().int().min(1).max(52).optional() }),
     leitura: true,
     rodar: async (a) => dados.listarResumos((a.quantos as number | undefined) ?? 4),
+  },
+  {
+    nome: "ver_faturamento",
+    titulo: "Ver faturamento",
+    descricao:
+      "Quanto já entrou, quanto falta receber (e o que está atrasado), o custo por mês e o saldo de cada projeto, com a lista de gastos e recebimentos. Valores em reais.",
+    entrada: z.object({ projeto: projetoArg.optional().describe("Só de um projeto") }),
+    leitura: true,
+    rodar: async (a) => {
+      const f = await dinheiro.faturamento();
+      const r = (c: number) => c / 100;
+      const slug = a.projeto ? (await dados.acharProjeto(a.projeto as string))?.slug : undefined;
+      if (a.projeto && !slug) throw new Error(`Projeto "${a.projeto}" não encontrado.`);
+      const doProjeto = <T extends { projeto_slug: string | null }>(x: T) => !slug || x.projeto_slug === slug;
+      return {
+        totais: slug
+          ? undefined
+          : {
+              ja_entrou: r(f.totais.recebido),
+              falta_receber: r(f.totais.a_receber),
+              recebimentos_atrasados: f.totais.atrasados,
+              custo_por_mes_hoje: r(f.totais.gasto_mensal),
+              ja_gastou: r(f.totais.gasto_total),
+              saldo: r(f.totais.recebido - f.totais.gasto_total),
+            },
+        por_projeto: f.porProjeto
+          .filter((l) => !slug || l.slug === slug)
+          .map((l) => ({
+            projeto: l.slug ?? "(geral)",
+            ja_entrou: r(l.recebido),
+            falta_receber: r(l.a_receber),
+            ja_gastou: r(l.gasto_total),
+            custo_por_mes_hoje: r(l.gasto_mensal),
+            saldo: r(l.recebido - l.gasto_total),
+          })),
+        gastos: f.gastos.filter(doProjeto).map(limparGasto),
+        recebimentos: f.recebimentos.filter(doProjeto).map(limparRecebimento),
+      };
+    },
+  },
+  {
+    nome: "registrar_gasto",
+    titulo: "Registrar gasto",
+    descricao:
+      'Anota um gasto (domínio, servidor, plano pago…). frequencia: "unico" (pago uma vez), "mensal" ou "anual". Sem projeto = gasto geral, de todos os projetos.',
+    entrada: z.object({
+      projeto: projetoArg.optional(),
+      descricao: z.string().min(1).max(200),
+      valor: z.number().positive().max(10_000_000).describe("Em reais, ex.: 49.9"),
+      frequencia: z.enum(dinheiro.FREQUENCIAS),
+      inicio: dataArg.describe("Quando pagou (ou começou a pagar), AAAA-MM-DD"),
+      fim: dataArg.optional().describe("Quando parou de pagar, se já parou"),
+    }),
+    rodar: async (a) => {
+      const g = await dinheiro.criarGasto(
+        (a.projeto as string | undefined) ?? null,
+        {
+          descricao: a.descricao as string,
+          valor: a.valor as number,
+          frequencia: a.frequencia as dinheiro.Frequencia,
+          inicio: a.inicio as string,
+          fim: (a.fim as string | undefined) ?? null,
+        },
+        "claude",
+      );
+      mexeu();
+      return { criado: limparGasto(g) };
+    },
+  },
+  {
+    nome: "atualizar_gasto",
+    titulo: "Atualizar gasto",
+    descricao: "Muda um gasto. Para dizer que parou de pagar, preencha fim (AAAA-MM-DD); fim null volta a contar.",
+    entrada: z.object({
+      gasto: tarefaArg.describe("Número do gasto (ex.: 3)"),
+      projeto: projetoArg.nullable().optional().describe("Outro projeto, ou null para virar gasto geral"),
+      descricao: textoOpc(200),
+      valor: z.number().positive().max(10_000_000).optional().describe("Em reais"),
+      frequencia: z.enum(dinheiro.FREQUENCIAS).optional(),
+      inicio: dataArg.optional(),
+      fim: dataArg.nullable().optional(),
+    }),
+    rodar: async (a) => {
+      const { gasto, ...resto } = a as { gasto: string | number } & Record<string, unknown>;
+      const g = await dinheiro.atualizarGasto(gasto, resto as never);
+      mexeu();
+      return { atualizado: limparGasto(g) };
+    },
+  },
+  {
+    nome: "excluir_gasto",
+    titulo: "Excluir gasto",
+    descricao: "Apaga o gasto de vez. Só quando o Zion pedir; se ele parou de pagar, use atualizar_gasto com fim.",
+    entrada: z.object({ gasto: tarefaArg.describe("Número do gasto") }),
+    destrutiva: true,
+    rodar: async (a) => {
+      const g = await dinheiro.excluirGasto(a.gasto as string);
+      mexeu();
+      return { excluido: limparGasto(g) };
+    },
+  },
+  {
+    nome: "registrar_recebimento",
+    titulo: "Registrar recebimento",
+    descricao:
+      "Anota um pagamento de cliente. Com pago_em, já entrou; sem pago_em, fica em \"falta receber\" (com vencimento, se tiver).",
+    entrada: z.object({
+      projeto: projetoArg.optional(),
+      descricao: z.string().min(1).max(200).describe("Ex.: entrada do site, mensalidade de janeiro"),
+      pagador: textoOpc(80, "Quem pagou (nome do cliente)"),
+      valor: z.number().positive().max(10_000_000).describe("Em reais"),
+      vencimento: dataArg.optional(),
+      pago_em: dataArg.optional().describe("Dia em que o dinheiro entrou"),
+    }),
+    rodar: async (a) => {
+      const r = await dinheiro.criarRecebimento(
+        (a.projeto as string | undefined) ?? null,
+        {
+          descricao: a.descricao as string,
+          pagador: a.pagador as string | undefined,
+          valor: a.valor as number,
+          vencimento: (a.vencimento as string | undefined) ?? null,
+          pago_em: (a.pago_em as string | undefined) ?? null,
+        },
+        "claude",
+      );
+      mexeu();
+      return { criado: limparRecebimento(r) };
+    },
+  },
+  {
+    nome: "atualizar_recebimento",
+    titulo: "Atualizar recebimento",
+    descricao: "Muda um recebimento. Para marcar que o cliente pagou, preencha pago_em; pago_em null volta para \"falta receber\".",
+    entrada: z.object({
+      recebimento: tarefaArg.describe("Número do recebimento (ex.: 4)"),
+      projeto: projetoArg.nullable().optional(),
+      descricao: textoOpc(200),
+      pagador: textoOpc(80),
+      valor: z.number().positive().max(10_000_000).optional().describe("Em reais"),
+      vencimento: dataArg.nullable().optional(),
+      pago_em: dataArg.nullable().optional(),
+    }),
+    rodar: async (a) => {
+      const { recebimento, ...resto } = a as { recebimento: string | number } & Record<string, unknown>;
+      const r = await dinheiro.atualizarRecebimento(recebimento, resto as never);
+      mexeu();
+      return { atualizado: limparRecebimento(r) };
+    },
+  },
+  {
+    nome: "excluir_recebimento",
+    titulo: "Excluir recebimento",
+    descricao: "Apaga o recebimento de vez. Só quando o Zion pedir.",
+    entrada: z.object({ recebimento: tarefaArg.describe("Número do recebimento") }),
+    destrutiva: true,
+    rodar: async (a) => {
+      const r = await dinheiro.excluirRecebimento(a.recebimento as string);
+      mexeu();
+      return { excluido: limparRecebimento(r) };
+    },
   },
 ];
 

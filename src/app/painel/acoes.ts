@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import * as dados from "@/painel/dados";
 import { exigirDono } from "@/painel/sessao";
 import { revogarToken } from "@/painel/oauth";
+import * as dinheiro from "@/painel/dinheiro";
 
 export type Estado = { erro?: string; ok?: string } | null;
 
@@ -266,6 +267,95 @@ export async function salvarResumo(_: Estado, f: FormData): Promise<Estado> {
   }
   atualizarTelas();
   return { ok: "Resumo salvo." };
+}
+
+// ─── Faturamento ───────────────────────────────────────────────────────────
+
+const lerGasto = (f: FormData) => ({
+  descricao: txt(f, "descricao") ?? "",
+  valor: txt(f, "valor") ?? "",
+  frequencia: (txt(f, "frequencia") ?? "mensal") as dinheiro.Frequencia,
+  inicio: txt(f, "inicio") ?? "",
+  fim: txt(f, "fim") || null,
+});
+
+const lerRecebimento = (f: FormData) => ({
+  descricao: txt(f, "descricao") ?? "",
+  pagador: txt(f, "pagador"),
+  valor: txt(f, "valor") ?? "",
+  vencimento: txt(f, "vencimento") || null,
+  pago_em: txt(f, "pago_em") || null,
+});
+
+export async function criarGasto(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dinheiro.criarGasto(txt(f, "projeto") || null, lerGasto(f), "zion");
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Gasto anotado." };
+}
+
+export async function editarGasto(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dinheiro.atualizarGasto(txt(f, "_gasto") ?? "", { ...lerGasto(f), projeto: txt(f, "projeto") || null });
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Salvo." };
+}
+
+/** Parou de pagar: o gasto fica no histórico, mas sai da conta do mês. */
+export async function encerrarGasto(f: FormData) {
+  await exigirDono();
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const fim = txt(f, "reabrir") ? null : hoje;
+  await dinheiro.atualizarGasto(txt(f, "_gasto") ?? "", { fim });
+  atualizarTelas();
+}
+
+export async function excluirGasto(f: FormData) {
+  await exigirDono();
+  await dinheiro.excluirGasto(txt(f, "_gasto") ?? "");
+  atualizarTelas();
+}
+
+export async function criarRecebimento(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dinheiro.criarRecebimento(txt(f, "projeto") || null, lerRecebimento(f), "zion");
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Recebimento anotado." };
+}
+
+export async function editarRecebimento(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await dinheiro.atualizarRecebimento(txt(f, "_recebimento") ?? "", { ...lerRecebimento(f), projeto: txt(f, "projeto") || null });
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  atualizarTelas();
+  return { ok: "Salvo." };
+}
+
+export async function marcarRecebido(f: FormData) {
+  await exigirDono();
+  await dinheiro.marcarRecebido(txt(f, "_recebimento") ?? "", txt(f, "recebido") === "sim");
+  atualizarTelas();
+}
+
+export async function excluirRecebimento(f: FormData) {
+  await exigirDono();
+  await dinheiro.excluirRecebimento(txt(f, "_recebimento") ?? "");
+  atualizarTelas();
 }
 
 // ─── Conector ──────────────────────────────────────────────────────────────

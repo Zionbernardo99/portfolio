@@ -1,4 +1,4 @@
-import { CalendarRange, FolderKanban, LayoutDashboard, Lightbulb, ListTodo, LogOut, Server } from "lucide-react";
+import { CalendarRange, FolderKanban, LayoutDashboard, Lightbulb, ListTodo, LogOut, Server, Wallet } from "lucide-react";
 import { LogoServico } from "@/components/painel/logo";
 import { Navegacao, type ItemMenu } from "@/components/painel/navegacao";
 import { iconeMarca } from "@/lib/icones";
@@ -21,6 +21,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     { href: "/painel", texto: "Visão geral", icone: <LayoutDashboard className="size-4" /> },
     { href: "/painel/projetos", texto: "Projetos", icone: <FolderKanban className="size-4" /> },
     { href: "/painel/pendencias", texto: "Pendências", icone: <ListTodo className="size-4" />, numero: n.abertas },
+    { href: "/painel/faturamento", texto: "Faturamento", icone: <Wallet className="size-4" />, numero: n.a_receber_atrasados },
     { href: "/painel/ideias", texto: "Ideias", icone: <Lightbulb className="size-4" />, numero: n.ideias_novas },
     { href: "/painel/resumos", texto: "Resumo semanal", icone: <CalendarRange className="size-4" /> },
     { href: "/painel/repositorios", texto: "Repositórios", icone: <LogoServico provedor="github" tamanho={20} /> },

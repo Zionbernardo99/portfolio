@@ -816,3 +816,24 @@
   .pn-quadro:hover { translate: none; }
   /* O giro e o pulso continuam: são o próprio sinal de que está carregando. */
 }
+
+/* ── Faturamento ─────────────────────────────────────────────────────── */
+/* Destaque do "já entrou": um fio verde no topo e um brilho leve no canto. */
+.pn-dinheiro-destaque::before {
+  content: "";
+  position: absolute;
+  inset: 0 24px auto;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgb(52 211 153 / 0.9), rgb(34 211 238 / 0.5), transparent);
+}
+.pn-dinheiro-destaque::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, rgb(52 211 153 / 0.10), transparent 65%);
+}

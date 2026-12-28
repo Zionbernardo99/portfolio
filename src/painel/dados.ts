@@ -530,6 +530,7 @@ export async function numerosGerais() {
       atrasadas: number;
       feitas_semana: number;
       ideias_novas: number;
+      a_receber_atrasados: number;
     }[]
   >`
     select
@@ -539,7 +540,8 @@ export async function numerosGerais() {
       (select count(*)::int from tarefas t left join projetos p on p.id = t.projeto_id where t.situacao in ('a_fazer','fazendo') and (p.id is null or p.situacao <> 'arquivado')) as abertas,
       (select count(*)::int from tarefas t left join projetos p on p.id = t.projeto_id where t.situacao in ('a_fazer','fazendo') and t.prazo < ${hojeSql(s)} and (p.id is null or p.situacao <> 'arquivado')) as atrasadas,
       (select count(*)::int from tarefas where situacao = 'feita' and feita_em >= date_trunc('week', now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo') as feitas_semana,
-      (select count(*)::int from ideias where situacao in ('nova','pensando')) as ideias_novas`;
+      (select count(*)::int from ideias where situacao in ('nova','pensando')) as ideias_novas,
+      (select count(*)::int from recebimentos where pago_em is null and vencimento < ${hojeSql(s)}) as a_receber_atrasados`;
   return n;
 }
 
