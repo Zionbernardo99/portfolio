@@ -311,9 +311,9 @@ export const projetos: Projeto[] = [
   },
   {
     titulo: "Bot Project DeadZone",
-    resumo: "Bot de Discord da comunidade brasileira do jogo Project DeadZone, no ar 24/7.",
+    resumo: "Bot de Discord da comunidade brasileira do jogo Project DeadZone, que ficou no ar 24/7.",
     descricao:
-      "Bot que desenvolvi do zero para o Project DeadZone Brasil, servidor oficial da comunidade brasileira desse jogo de sobrevivência zumbi para celular. A staff atende os membros por tickets com formulário e canal privado, os jogadores criam salas de voz próprias, entram nos sorteios e recebem os anúncios das atualizações do jogo, e quem joga de outros países conversa com a comunidade traduzindo qualquer mensagem com uma reação de bandeira. São 9 comandos em 8 módulos, com banco SQLite e migrações versionadas. Quando reinicia, o bot fecha tickets órfãos, apaga salas vazias e encerra sorteios vencidos sozinho, e roda 24/7 com cerca de 35 MB de RAM numa hospedagem gratuita.",
+      "Bot que desenvolvi do zero para o Project DeadZone Brasil, servidor oficial da comunidade brasileira desse jogo de sobrevivência zumbi para celular. A staff atende os membros por tickets com formulário e canal privado, os jogadores criam salas de voz próprias, entram nos sorteios e recebem os anúncios das atualizações do jogo, e quem joga de outros países conversa com a comunidade traduzindo qualquer mensagem com uma reação de bandeira. São 9 comandos em 8 módulos, com banco SQLite e migrações versionadas. Quando reinicia, o bot fecha tickets órfãos, apaga salas vazias e encerra sorteios vencidos sozinho, e rodava 24/7 com cerca de 35 MB de RAM numa hospedagem gratuita.",
     capa: "/projetos/bot-deadzone/capa.webp",
     imagens: [
       "/projetos/bot-deadzone/guia.webp",

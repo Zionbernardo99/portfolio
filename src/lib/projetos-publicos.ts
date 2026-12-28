@@ -6,6 +6,10 @@ import { projetosDoPortfolio } from "@/painel/dados";
 
 const EM_DESENVOLVIMENTO = new Set(["ideia", "em_andamento", "pausado"]);
 
+/** Parado com 100% é projeto pronto que foi desligado, não algo pela metade. */
+const emDesenvolvimento = (p: { situacao: string; progresso: number }) =>
+  EM_DESENVOLVIMENTO.has(p.situacao) && !(p.situacao === "pausado" && p.progresso >= 100);
+
 /** Projetos do portfólio vindos do painel, já no formato das seções do site. */
 const doPainel = unstable_cache(
   async (): Promise<Projeto[]> => {
@@ -21,7 +25,7 @@ const doPainel = unstable_cache(
       ano: p.ano || undefined,
       link: p.site_url || undefined,
       destaque: p.destaque || undefined,
-      status: EM_DESENVOLVIMENTO.has(p.situacao) ? "Em desenvolvimento" : undefined,
+      status: emDesenvolvimento(p) ? "Em desenvolvimento" : undefined,
       funcionalidades: p.funcionalidades.length ? p.funcionalidades : undefined,
     }));
   },
