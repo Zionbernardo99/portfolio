@@ -14,7 +14,11 @@ const seguranca = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/:path*", headers: seguranca }];
+    return [
+      { source: "/:path*", headers: seguranca },
+      // O medidor da VPS abre como texto no navegador, para dar para ler o código.
+      { source: "/vps/:arquivo*", headers: [{ key: "Content-Type", value: "text/plain; charset=utf-8" }] },
+    ];
   },
   images: {
     qualities: [75, 90],
