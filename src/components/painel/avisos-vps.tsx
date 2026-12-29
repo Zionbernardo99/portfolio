@@ -38,7 +38,7 @@ export async function AvisosVps() {
         )}
       </div>
 
-      <Cartao className="p-0">
+      <Cartao className="p-0!">
         {erro ? (
           <p className="px-5 py-4 text-sm text-suave">Não deu para ler os avisos agora.</p>
         ) : avisos.length === 0 ? (

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, Database, Globe } from "lucide-react";
 import { pagueiVps } from "@/app/painel/acoes";
 import { AvisosVps } from "@/components/painel/avisos-vps";
 import { Confirmar } from "@/components/painel/cliente";
@@ -13,7 +13,23 @@ import { botaoPequeno, botaoSecundario, Cartao, dataCurta, Estado, quando, Subti
 import { config } from "@/painel/config";
 import { listarProjetos } from "@/painel/dados";
 import type { Tom } from "@/painel/servicos";
-import { chaveMedidor, diasAte, historico, lerVps, semNoticia, ultimaLeitura, type App, type Leitura } from "@/painel/vps";
+import {
+  alertasVps,
+  BACKUP_VELHO,
+  chaveMedidor,
+  diasAte,
+  erroBanco,
+  historico,
+  hostDe,
+  lerVps,
+  semNoticia,
+  situacaoSite,
+  ultimaLeitura,
+  type Alerta,
+  type App,
+  type Leitura,
+  type Site,
+} from "@/painel/vps";
 
 export const dynamic = "force-dynamic";
 
@@ -207,7 +223,7 @@ function Apps({ apps, ramTotal, projetos }: { apps: App[]; ramTotal: number; pro
         const logo = g.chave === "coolify" ? "si:coolify" : p?.logo;
         return (
           <li key={g.chave}>
-            <Cartao className="p-0">
+            <Cartao className="p-0!">
               <div className="flex flex-wrap items-center gap-3 border-b border-borda px-5 py-3">
                 <LogoProjeto logo={logo} nome={nome} tamanho={28} />
                 {p ? (
@@ -255,22 +271,9 @@ type Item = { tom: Tom; titulo: string; detalhe?: string };
 
 function protecoes(d: Leitura): Item[] {
   const s = d.seguranca;
-  const b = d.backup;
   const itens: Item[] = [];
   const nao = (titulo: string): Item => ({ tom: "neutro", titulo, detalhe: "Não deu para conferir agora." });
 
-  if (b) {
-    const idade = b.ultimo ? d.medido_em - b.ultimo : null;
-    itens.push(
-      idade === null
-        ? { tom: "alerta", titulo: "Nenhum backup do Coolify encontrado" }
-        : {
-            tom: idade > 26 * 3600 ? "alerta" : "ok",
-            titulo: `Último backup do Coolify ${quando(new Date(b.ultimo! * 1000))}`,
-            detalhe: `${b.tamanho ? tamanho(b.tamanho) : ""}${b.quantos ? ` · ${b.quantos} ${b.quantos === 1 ? "guardado" : "guardados"} na VPS` : ""}${idade > 26 * 3600 ? " · mais de um dia sem backup" : ""}`,
-          },
-    );
-  }
   if (!s) return itens;
   itens.push(
     s.ssh_senha === null || s.ssh_senha === undefined
@@ -324,6 +327,153 @@ const icone: Record<Tom, ReactNode> = {
 };
 const leitor: Record<Tom, string> = { ok: "Certo", alerta: "Atenção", erro: "Problema", neutro: "Sem conferir" };
 
+// ─── Precisa de atenção ────────────────────────────────────────────────────
+
+function Atencao({ alertas }: { alertas: Alerta[] }) {
+  if (!alertas.length) return null;
+  const grave = alertas.some((a) => a.tom === "erro");
+  return (
+    <section
+      className={`mb-8 rounded-2xl border px-5 py-4 ${grave ? "border-rose-400/25 bg-rose-400/[0.06]" : "border-amber-400/20 bg-amber-400/[0.06]"}`}
+      aria-label="Precisa de atenção"
+    >
+      <p className={`flex items-center gap-2 font-display font-semibold ${grave ? "text-rose-200" : "text-amber-200"}`}>
+        <CircleAlert className="size-4" aria-hidden /> Precisa de atenção
+      </p>
+      <ul className="mt-2 space-y-1.5">
+        {alertas.map((a) => (
+          <li key={a.texto} className="flex items-start gap-2 text-sm text-texto">
+            <span className="mt-0.5">{icone[a.tom]}</span>
+            <span>
+              <span className="sr-only">{leitor[a.tom]}: </span>
+              {a.texto}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ─── Sites dos projetos ────────────────────────────────────────────────────
+
+function Sites({ sites, projetos }: { sites: Site[] | null | undefined; projetos: (ProjetoCurto & { site_url: string })[] }) {
+  if (sites === undefined || sites === null) {
+    return <Vazio>Aparece quando o medidor estiver na versão nova. Rode de novo o comando de “Como ligar o medidor”.</Vazio>;
+  }
+  if (!sites.length) {
+    return <Vazio>Nenhum projeto com site ainda, ou a primeira conferência ainda não rodou (leva até 5 minutos).</Vazio>;
+  }
+  return (
+    <Cartao className="p-0!">
+      <ul className="divide-y divide-borda">
+        {sites.map((s) => {
+          const p = projetos.find((x) => x.site_url === s.url);
+          const e = situacaoSite(s);
+          return (
+            <li key={s.url} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-5 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+              <LogoProjeto logo={p?.logo} nome={p?.nome ?? hostDe(s.url)} tamanho={28} />
+              <span className="min-w-0">
+                {p ? (
+                  <Link href={`/painel/projetos/${p.slug}`} className="block truncate text-sm font-medium text-texto hover:underline">
+                    {p.nome}
+                  </Link>
+                ) : (
+                  <span className="block truncate text-sm font-medium text-texto">{hostDe(s.url)}</span>
+                )}
+                <a href={s.url} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-apagado hover:underline">
+                  {hostDe(s.url)}
+                </a>
+                {e.motivo && <span className={`block text-xs ${e.tom === "erro" ? "text-rose-300" : "text-amber-300"}`}>{e.motivo}</span>}
+              </span>
+              {e.tom === "ok" && typeof s.ms === "number" && (
+                <span className="hidden font-mono text-xs tabular-nums text-suave sm:inline">{s.ms.toLocaleString("pt-BR")} ms</span>
+              )}
+              <span className="col-start-2 sm:col-start-auto">
+                <Estado tom={e.tom}>{e.texto}</Estado>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Cartao>
+  );
+}
+
+// ─── Backups ───────────────────────────────────────────────────────────────
+
+type LinhaBackup = { chave: string; nome: string; detalhe: string; tom: Tom; texto: string; logo?: string; tecnico?: string };
+
+function backups(d: Leitura): LinhaBackup[] {
+  const linhas: LinhaBackup[] = [];
+  const b = d.backup;
+  if (b) {
+    const idade = b.ultimo ? d.medido_em - b.ultimo : null;
+    linhas.push({
+      chave: "coolify",
+      nome: "Coolify",
+      logo: "si:coolify",
+      detalhe: b.ultimo
+        ? `${quando(new Date(b.ultimo * 1000))}${b.tamanho ? ` · ${tamanho(b.tamanho)}` : ""} · cópia no Backblaze`
+        : "Nenhum backup na VPS ainda",
+      ...(idade === null ? { tom: "alerta", texto: "Sem backup" } : idade > BACKUP_VELHO ? { tom: "alerta", texto: "Velho" } : { tom: "ok", texto: "Em dia" }),
+    });
+  }
+  for (const x of d.bancos ?? []) {
+    const idade = x.ultimo ? d.medido_em - x.ultimo : null;
+    const guardados = x.quantos ? ` · ${x.quantos} ${x.quantos === 1 ? "guardado" : "guardados"}` : "";
+    let estado: Pick<LinhaBackup, "tom" | "texto">;
+    if (!x.ativo) estado = { tom: "neutro", texto: "Desligado" };
+    else if (x.erro) estado = { tom: "erro", texto: "Deu erro" };
+    else if (idade === null) estado = { tom: "neutro", texto: "Ainda não rodou" };
+    else if (idade > BACKUP_VELHO) estado = { tom: "alerta", texto: "Velho" };
+    else estado = { tom: "ok", texto: "Em dia" };
+    linhas.push({
+      chave: `banco-${x.nome}`,
+      nome: `Banco ${x.nome}`,
+      tecnico: x.erro ?? undefined,
+      detalhe: x.erro
+        ? `Erro: ${erroBanco(x.erro)}${x.tentado ? ` (${quando(new Date(x.tentado * 1000))})` : ""}`
+        : x.ultimo
+          ? `${quando(new Date(x.ultimo * 1000))}${x.tamanho ? ` · ${tamanho(x.tamanho)}` : ""}${guardados}`
+          : "Roda todo dia às 3h20",
+      ...estado,
+    });
+  }
+  return linhas;
+}
+
+function Backups({ d }: { d: Leitura }) {
+  const linhas = backups(d);
+  if (!linhas.length) return <Vazio>Nenhum backup encontrado na VPS.</Vazio>;
+  return (
+    <Cartao className="p-0!">
+      <ul className="divide-y divide-borda">
+        {linhas.map((l) => (
+          <li key={l.chave} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-5 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+            {l.logo ? (
+              <LogoProjeto logo={l.logo} nome={l.nome} tamanho={28} />
+            ) : (
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-suave">
+                <Database className="size-4" aria-hidden />
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-texto">{l.nome}</span>
+              <span className="block break-words text-xs text-apagado" title={l.tecnico}>
+                {l.detalhe}
+              </span>
+            </span>
+            <span className="col-start-2 sm:col-start-auto">
+              <Estado tom={l.tom}>{l.texto}</Estado>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Cartao>
+  );
+}
+
 // ─── Página ────────────────────────────────────────────────────────────────
 
 export default async function PaginaVps() {
@@ -332,11 +482,12 @@ export default async function PaginaVps() {
   const ram = d?.ram;
   const disco = d?.disco;
   const itens = d ? protecoes(d) : [];
+  const alertas = alertasVps(l);
   const medidor = `${config.url}/api/painel/vps?chave=${chaveMedidor()}`;
   const comando = [
     `sudo curl -fsSL ${config.url}/vps/medidor.py -o /usr/local/bin/painel-vps && sudo chmod 700 /usr/local/bin/painel-vps`,
     `echo 'PAINEL_VPS_URL=${medidor}' | sudo tee /etc/painel-vps.env > /dev/null && sudo chmod 600 /etc/painel-vps.env`,
-    `echo '*/5 * * * * root /usr/bin/python3 /usr/local/bin/painel-vps > /dev/null 2>&1' | sudo tee /etc/cron.d/painel-vps > /dev/null`,
+    `printf '%s\n' '*/5 * * * * root /usr/bin/python3 /usr/local/bin/painel-vps > /dev/null 2>&1' '20 6 * * * root /usr/bin/python3 /usr/local/bin/painel-vps bancos > /dev/null 2>&1' | sudo tee /etc/cron.d/painel-vps > /dev/null`,
     `sudo /usr/bin/python3 /usr/local/bin/painel-vps && echo "Medidor ligado"`,
   ].join("\n");
   const sub = [v?.provedor, v?.plano, v?.regiao].filter(Boolean).join(" · ");
@@ -359,6 +510,8 @@ export default async function PaginaVps() {
       >
         {v?.nome ?? "VPS"}
       </Titulo>
+
+      <Atencao alertas={alertas} />
 
       <section className="mb-8 grid gap-4 md:grid-cols-2">
         <Pagamento v={v} />
@@ -397,6 +550,25 @@ export default async function PaginaVps() {
         </section>
       )}
 
+      {d && (
+        <section className="mb-8 grid gap-4 lg:grid-cols-2">
+          <div className="min-w-0">
+            <Subtitulo>
+              <Globe className="mr-1.5 inline size-4 align-[-2px] text-suave" aria-hidden />
+              Sites dos projetos
+            </Subtitulo>
+            <Sites sites={d.sites} projetos={projetos} />
+          </div>
+          <div className="min-w-0">
+            <Subtitulo>
+              <Database className="mr-1.5 inline size-4 align-[-2px] text-suave" aria-hidden />
+              Backups
+            </Subtitulo>
+            <Backups d={d} />
+          </div>
+        </section>
+      )}
+
       {d?.apps && (
         <section className="mb-8">
           <Subtitulo>
@@ -410,7 +582,7 @@ export default async function PaginaVps() {
         <div>
           <Subtitulo>Proteções</Subtitulo>
           {itens.length ? (
-            <Cartao className="p-0">
+            <Cartao className="p-0!">
               <ul className="divide-y divide-borda">
                 {itens.map((i) => (
                   <li key={i.titulo} className="flex items-start gap-3 px-5 py-3">
@@ -461,6 +633,39 @@ export default async function PaginaVps() {
           </ol>
           <p className="text-xs text-apagado">
             Para desligar: <code className="font-mono">sudo rm /etc/cron.d/painel-vps /etc/painel-vps.env /usr/local/bin/painel-vps</code>
+          </p>
+        </div>
+      </details>
+
+      <details className="pn-sanfona mt-3 rounded-2xl border border-borda bg-superficie/80 px-5 py-4 text-sm" open={!!d && !d.bancos?.length}>
+        <summary className="cursor-pointer font-medium text-texto">Como guardar os bancos</summary>
+        <div className="mt-3 space-y-3 text-suave">
+          <p>
+            Todo dia às 3h20 o medidor faz uma cópia de cada banco que você cadastrar e guarda as 7 últimas na própria VPS. Assim o banco
+            fica guardado fora do Supabase e do Neon. Os endereços dos bancos ficam só na VPS, num arquivo que só o root lê.
+          </p>
+          <ol className="list-decimal space-y-2 pl-5">
+            <li>Antes, rode de novo o comando de “Como ligar o medidor”, para ele ficar na versão nova.</li>
+            <li>
+              Para cada banco, rode o comando abaixo trocando <code className="font-mono text-texto">NOME</code> por um nome curto (por exemplo{" "}
+              <code className="font-mono text-texto">lifelyst</code> ou <code className="font-mono text-texto">painel</code>). Ele pede o
+              endereço do banco: cole e aperte Enter. O endereço não aparece na tela.
+              <code className="mt-1 block select-all whitespace-pre-wrap break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">
+                sudo python3 /usr/local/bin/painel-vps banco-novo NOME
+              </code>
+            </li>
+            <li>
+              Para fazer a primeira cópia agora e ver se deu certo:
+              <code className="mt-1 block select-all whitespace-pre-wrap break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">
+                sudo python3 /usr/local/bin/painel-vps bancos
+              </code>
+              Na primeira vez ele baixa o programa do Postgres, então demora um pouco. Depois de uns 5 minutos o resultado aparece aqui em
+              Backups.
+            </li>
+          </ol>
+          <p className="text-xs text-apagado">
+            Para parar o backup de um banco: <code className="font-mono">sudo python3 /usr/local/bin/painel-vps banco-tirar NOME</code>. As
+            cópias ficam em <code className="font-mono">/var/backups/painel-bancos</code>.
           </p>
         </div>
       </details>

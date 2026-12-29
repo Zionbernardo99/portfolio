@@ -521,7 +521,9 @@ export async function desvincular(provedor: Provedor, recursoId: string) {
 
 export async function numerosGerais() {
   const s = sql();
-  const [n] = await s<
+  // Import tardio: vps.ts usa dinheiro.ts, que usa este arquivo.
+  const { alertasVps, ultimaLeitura } = await import("./vps");
+  const [[n], leitura] = await Promise.all([s<
     {
       em_andamento: number;
       no_ar: number;
@@ -547,8 +549,10 @@ export async function numerosGerais() {
         and (r.vencimento < ${hojeSql(s)} or exists (select 1 from recebimento_partes x
           where x.recebimento_id = r.id and x.pago_em is null and x.vencimento < ${hojeSql(s)}))) as a_receber_atrasados,
       (select count(*)::int from avisos where visto_em is null)
-        + (select count(*)::int from vps where vence_em <= ${hojeSql(s)} + 7) as vps_alertas`;
-  return n;
+        + (select count(*)::int from vps where vence_em <= ${hojeSql(s)} + 7) as vps_alertas`,
+    ultimaLeitura(),
+  ]);
+  return { ...n, vps_alertas: n.vps_alertas + alertasVps(leitura).length };
 }
 
 /** Segunda-feira (AAAA-MM-DD) da semana de uma data, no fuso de Florianópolis. */

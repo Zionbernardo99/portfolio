@@ -77,7 +77,7 @@ export default async function Infraestrutura() {
             ) : l.itens.length === 0 ? (
               <Vazio>Nada por aqui.</Vazio>
             ) : (
-              <Cartao className="p-0">
+              <Cartao className="p-0!">
                 <ul className="divide-y divide-borda">
                   {l.itens.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">

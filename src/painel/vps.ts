@@ -80,10 +80,52 @@ export const esquemaLeitura = z.object({
     .object({ quantos: inteiro, ultimo: inteiro.nullable().optional(), tamanho: inteiro.nullable().optional() })
     .nullable()
     .optional(),
+  bancos: z
+    .array(
+      z.object({
+        nome: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
+        ativo: z.boolean(),
+        quantos: inteiro,
+        ultimo: inteiro.nullable().optional(),
+        tamanho: inteiro.nullable().optional(),
+        tentado: inteiro.nullable().optional(),
+        erro: txt(300),
+      }),
+    )
+    .max(20)
+    .nullable()
+    .optional(),
+  sites: z
+    .array(
+      z.object({
+        url: z.string().url().max(500).startsWith("https://"),
+        status: z.number().int().min(100).max(599).nullable().optional(),
+        ms: inteiro.nullable().optional(),
+        erro: txt(60),
+      }),
+    )
+    .max(40)
+    .nullable()
+    .optional(),
 });
 
 export type Leitura = z.output<typeof esquemaLeitura>;
 export type App = NonNullable<Leitura["apps"]>[number];
+export type Site = NonNullable<Leitura["sites"]>[number];
+export type Banco = NonNullable<Leitura["bancos"]>[number];
+
+/**
+ * Os endereços que o medidor confere: o site de cada projeto que não é do
+ * trabalho nem está arquivado. Vão na resposta de cada leitura.
+ */
+export async function sitesParaMedir() {
+  const linhas = await sql()<{ site_url: string }[]>`
+    select distinct site_url from projetos
+    where site_url ~ '^https://' and tipo <> 'trabalho' and situacao <> 'arquivado'
+    order by site_url limit 40
+  `;
+  return linhas.map((l) => l.site_url);
+}
 
 /** Guarda uma leitura. Mais de uma por minuto é ignorada; guarda 8 dias. */
 export async function registrarLeitura(corpo: unknown) {
@@ -222,3 +264,82 @@ export function diasAte(iso: string, hoje = new Date().toLocaleDateString("en-CA
 
 /** Medidor calado há mais de 15 minutos. */
 export const semNoticia = (recebidoEm: string | Date) => Date.now() - new Date(recebidoEm).getTime() > 15 * 60_000;
+
+// ─── O que precisa de atenção ──────────────────────────────────────────────
+
+/** Backup com mais de um dia e meio já é velho (eles rodam uma vez por dia). */
+export const BACKUP_VELHO = 36 * 3600;
+
+export type SituacaoSite = { tom: "ok" | "alerta" | "erro"; texto: string; motivo?: string };
+
+export function situacaoSite(s: Site): SituacaoSite {
+  if (s.status && s.status < 400) return { tom: "ok", texto: "No ar" };
+  if (s.status && s.status < 500) return { tom: "alerta", texto: `Respondeu ${s.status}`, motivo: s.status === 404 ? "página não encontrada" : "recusou a visita" };
+  if (s.status) return { tom: "erro", texto: "Fora do ar", motivo: `o servidor respondeu ${s.status}` };
+  return { tom: "erro", texto: "Fora do ar", motivo: s.erro ?? undefined };
+}
+
+/** O erro do pg_dump em palavras simples. */
+export function erroBanco(erro: string) {
+  const e = erro.toLowerCase();
+  if (e.includes("password authentication failed")) return "senha do banco errada";
+  if (e.includes("does not exist")) return "esse banco não existe no endereço cadastrado";
+  if (e.includes("could not translate host name") || e.includes("name or service not known")) return "endereço do banco não encontrado";
+  if (e.includes("timeout") || e.includes("timed out") || e.includes("demorou")) return "o banco demorou demais para responder";
+  if (e.includes("server version") || e.includes("version mismatch")) return "versão do Postgres diferente";
+  if (e.includes("permission denied")) return "o usuário do banco não tem permissão para ler tudo";
+  if (e.includes("connection refused")) return "o banco recusou a conexão";
+  return erro;
+}
+
+export const hostDe = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+export type Alerta = { tom: "alerta" | "erro"; texto: string };
+
+/**
+ * Tudo o que merece um olhar, a partir da última leitura: medidor calado,
+ * disco ou memória no limite, proteção desligada, app parado, backup velho
+ * ou com erro e site fora do ar.
+ */
+export function alertasVps(l: { recebido_em: string | Date; dados: Leitura } | null, agora = Date.now()): Alerta[] {
+  if (!l) return [];
+  const a: Alerta[] = [];
+  const d = l.dados;
+  const segundos = Math.round((agora - new Date(l.recebido_em).getTime()) / 1000);
+  if (segundos > 15 * 60) {
+    a.push({ tom: "erro", texto: `O medidor não manda notícia há ${segundos < 7200 ? `${Math.round(segundos / 60)} min` : `${Math.round(segundos / 3600)} h`}. A VPS pode ter caído.` });
+  }
+  const disco = d.disco?.total ? (100 * d.disco.usado) / d.disco.total : null;
+  if (disco !== null && disco >= 85) a.push({ tom: disco >= 95 ? "erro" : "alerta", texto: `O disco está ${Math.round(disco)}% cheio.` });
+  const ram = d.ram?.total ? (100 * d.ram.usada) / d.ram.total : null;
+  if (ram !== null && ram >= 90) a.push({ tom: "alerta", texto: `A memória está ${Math.round(ram)}% usada.` });
+  if (d.sistema?.reiniciar) a.push({ tom: "alerta", texto: "A VPS precisa reiniciar para terminar uma atualização." });
+  const s = d.seguranca;
+  if (s?.fail2ban === false) a.push({ tom: "erro", texto: "O fail2ban está desligado." });
+  if (s?.ssh_senha) a.push({ tom: "erro", texto: "Dá para entrar na VPS com senha." });
+  for (const app of d.apps ?? []) {
+    if (app.projeto === "coolify" && app.estado !== "running") continue;
+    if (app.estado !== "running") a.push({ tom: "erro", texto: `${app.nome} está parado.` });
+    else if (app.saude === "doente") a.push({ tom: "erro", texto: `${app.nome} está com problema.` });
+  }
+  const b = d.backup;
+  if (b && (!b.ultimo || d.medido_em - b.ultimo > BACKUP_VELHO)) {
+    a.push({ tom: "alerta", texto: b.ultimo ? "O backup do Coolify tem mais de um dia." : "Não tem nenhum backup do Coolify na VPS." });
+  }
+  for (const banco of d.bancos ?? []) {
+    if (!banco.ativo) continue;
+    if (banco.erro) a.push({ tom: "erro", texto: `O backup do banco ${banco.nome} deu erro: ${erroBanco(banco.erro)}.` });
+    else if (banco.ultimo && d.medido_em - banco.ultimo > BACKUP_VELHO) a.push({ tom: "alerta", texto: `O backup do banco ${banco.nome} tem mais de um dia.` });
+  }
+  for (const site of d.sites ?? []) {
+    const e = situacaoSite(site);
+    if (e.tom !== "ok") a.push({ tom: e.tom, texto: `${hostDe(site.url)}: ${e.texto.toLowerCase()}${e.motivo ? ` (${e.motivo})` : ""}.` });
+  }
+  return a;
+}

@@ -512,7 +512,7 @@ export const FERRAMENTAS: Ferramenta[] = [
     nome: "ver_vps",
     titulo: "VPS",
     descricao:
-      "A VPS do Zion (Hostinger, com Coolify): quando vence e quanto custa, o uso de processador, memória e disco, o que roda nela por projeto, as proteções, o último backup e os avisos do Coolify ainda não vistos.",
+      "A VPS do Zion (Hostinger, com Coolify): quando vence e quanto custa, o que precisa de atenção, o uso de processador, memória e disco, o que roda nela por projeto, as proteções, os backups (Coolify e bancos), se os sites dos projetos estão no ar e os avisos do Coolify ainda não vistos.",
     entrada: z.object({}),
     leitura: true,
     rodar: async () => {
@@ -548,7 +548,14 @@ export const FERRAMENTAS: Ferramenta[] = [
               apps: d?.apps?.map((a) => ({ nome: a.nome, projeto: a.projeto, estado: a.estado, saude: a.saude, processador_pct: a.cpu, memoria_mb: Math.round(a.ram / 1024 ** 2) })),
               seguranca: d?.seguranca,
               backup: d?.backup && { ...d.backup, ultimo: d.backup.ultimo ? new Date(d.backup.ultimo * 1000).toISOString() : null },
+              backup_bancos: d?.bancos?.map((b) => ({
+                ...b,
+                ultimo: b.ultimo ? new Date(b.ultimo * 1000).toISOString() : null,
+                tentado: b.tentado ? new Date(b.tentado * 1000).toISOString() : null,
+              })),
+              sites: d?.sites?.map((x) => ({ ...x, situacao: vps.situacaoSite(x).texto })),
             },
+        precisa_de_atencao: vps.alertasVps(l).map((a) => a.texto),
         avisos_nao_vistos: avisos.filter((a) => !a.visto_em).map((a) => ({ evento: a.evento, alvo: a.alvo, mensagem: a.mensagem, recebido_em: a.recebido_em })),
       };
     },
