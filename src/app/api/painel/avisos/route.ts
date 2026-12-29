@@ -12,7 +12,7 @@ const resposta = (status: number) => new NextResponse(null, { status, headers: {
 
 /**
  * Recebe os avisos do Coolify (Notifications → Webhook).
- * Endereço: /api/painel/avisos?chave=..., visto no painel em Infraestrutura.
+ * Endereço: /api/painel/avisos?chave=..., visto no painel na página VPS.
  */
 export async function POST(req: NextRequest) {
   if (!bancoConfigurado()) return resposta(503);

@@ -259,6 +259,12 @@
   .pn-barra { scale: 0 1; }
 }
 
+/* ── Dica do gráfico da VPS aparece de leve ───────────────────────────── */
+.pn-dica { animation: pn-dica-entra 150ms var(--pn-saida); }
+@keyframes pn-dica-entra {
+  from { opacity: 0; }
+}
+
 /* ── Cartões que levam a outra tela sobem de leve ────────────────────── */
 .pn-cartao {
   transition:
@@ -793,7 +799,8 @@
   .pn-janela-form[open] .pn-janela-icone,
   .pn-janela-form[open] form > *,
   .pn-aviso,
-  .pn-linha[data-nova] {
+  .pn-linha[data-nova],
+  .pn-dica {
     animation: none !important;
   }
   .pn-apertar:active:not(:disabled),

@@ -4,6 +4,8 @@ import { z, ZodError } from "zod";
 import * as dados from "./dados";
 import * as dinheiro from "./dinheiro";
 import { lerGithub, lerTudo, type Recurso } from "./servicos";
+import * as vps from "./vps";
+import { listarAvisos } from "./avisos";
 
 /**
  * Servidor MCP do painel (Streamable HTTP, sem sessão, respostas em JSON).
@@ -11,7 +13,7 @@ import { lerGithub, lerTudo, type Recurso } from "./servicos";
  * ligado: é o "prompt" fixo de como usar o painel.
  */
 
-export const INSTRUCOES = `Painel do Zion: o lugar onde o Zion Bernardo acompanha TODOS os projetos dele (pessoais, de clientes, do trabalho e de estudo), com a situação de cada um, as tarefas, as ideias, os repositórios do GitHub, o que está hospedado na Vercel, Netlify, Cloudflare, Supabase e Neon, e um resumo por semana. Ele lê o painel em zionbernardo.tech/painel; você registra e consulta por aqui. Escreva sempre em português do Brasil, simples e direto.
+export const INSTRUCOES = `Painel do Zion: o lugar onde o Zion Bernardo acompanha TODOS os projetos dele (pessoais, de clientes, do trabalho e de estudo), com a situação de cada um, as tarefas, as ideias, os repositórios do GitHub, o que está hospedado na Vercel, Netlify, Cloudflare, Supabase e Neon, a VPS (Hostinger, com Coolify), e um resumo por semana. Ele lê o painel em zionbernardo.tech/painel; você registra e consulta por aqui. Escreva sempre em português do Brasil, simples e direto.
 
 Quando usar:
 - Ao começar a falar de um projeto do Zion, chame ver_projeto para saber a situação, o próximo passo e as tarefas abertas antes de responder.
@@ -504,6 +506,51 @@ export const FERRAMENTAS: Ferramenta[] = [
             : await comVinculos(l.itens);
       }
       return saida;
+    },
+  },
+  {
+    nome: "ver_vps",
+    titulo: "VPS",
+    descricao:
+      "A VPS do Zion (Hostinger, com Coolify): quando vence e quanto custa, o uso de processador, memória e disco, o que roda nela por projeto, as proteções, o último backup e os avisos do Coolify ainda não vistos.",
+    entrada: z.object({}),
+    leitura: true,
+    rodar: async () => {
+      const [v, l, avisos] = await Promise.all([vps.lerVps(), vps.ultimaLeitura(), listarAvisos(30)]);
+      const d = l?.dados;
+      const gb = (b?: number | null) => (typeof b === "number" ? Math.round((b / 1024 ** 3) * 10) / 10 : null);
+      return {
+        dados: v && {
+          nome: v.nome,
+          provedor: v.provedor,
+          plano: v.plano,
+          regiao: v.regiao,
+          contratado_em: v.contratado_em,
+          proximo_pagamento: v.vence_em,
+          dias_para_pagar: v.vence_em ? vps.diasAte(v.vence_em) : null,
+          frequencia: v.frequencia,
+          pagou_desta_vez: v.valor_centavos === null ? null : v.valor_centavos / 100,
+          renovacao: v.renovacao_centavos === null ? null : v.renovacao_centavos / 100,
+          reembolso_ate: v.reembolso_ate,
+          notas: v.notas,
+        },
+        medidor: !l
+          ? "desligado (ainda não mandou leitura)"
+          : {
+              ultima_leitura: l.recebido_em,
+              sem_noticia: vps.semNoticia(l.recebido_em),
+              sistema: d?.sistema,
+              versoes: d?.versoes,
+              processador_pct: d?.cpu.uso,
+              nucleos: d?.cpu.nucleos,
+              memoria_gb: d?.ram && { usada: gb(d.ram.usada), total: gb(d.ram.total) },
+              disco_gb: d?.disco && { usado: gb(d.disco.usado), total: gb(d.disco.total) },
+              apps: d?.apps?.map((a) => ({ nome: a.nome, projeto: a.projeto, estado: a.estado, saude: a.saude, processador_pct: a.cpu, memoria_mb: Math.round(a.ram / 1024 ** 2) })),
+              seguranca: d?.seguranca,
+              backup: d?.backup && { ...d.backup, ultimo: d.backup.ultimo ? new Date(d.backup.ultimo * 1000).toISOString() : null },
+            },
+        avisos_nao_vistos: avisos.filter((a) => !a.visto_em).map((a) => ({ evento: a.evento, alvo: a.alvo, mensagem: a.mensagem, recebido_em: a.recebido_em })),
+      };
     },
   },
   {

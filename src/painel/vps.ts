@@ -1,0 +1,224 @@
+import "server-only";
+import { z } from "zod";
+import { chaveDerivada } from "./cripto";
+import { sql } from "./db";
+import { paraCentavos } from "./dinheiro";
+
+/**
+ * A VPS: dados de pagamento (o Zion preenche no painel) e as leituras que o
+ * medidor da própria VPS (public/vps/medidor.py) manda a cada 5 minutos.
+ *
+ * Assim como os avisos do Coolify, a senha vai no endereço (?chave=...),
+ * derivada do segredo do painel. Nenhuma chave da Hostinger fica guardada.
+ */
+export const chaveMedidor = () => chaveDerivada("vps-medidor-v1");
+
+// ─── Leitura que chega da VPS ──────────────────────────────────────────────
+
+const n = z.number().finite();
+const inteiro = z.number().int().min(0);
+const txt = (max: number) =>
+  z
+    .string()
+    .transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max))
+    .nullable()
+    .optional();
+const usado = z.object({ total: inteiro, usada: inteiro }).nullable().optional();
+
+export const esquemaLeitura = z.object({
+  versao: z.number().int(),
+  medido_em: inteiro,
+  sistema: z
+    .object({
+      host: txt(80),
+      nome: txt(80),
+      kernel: txt(80),
+      ligado_desde: inteiro.nullable().optional(),
+      reiniciar: z.boolean().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  cpu: z.object({
+    nucleos: z.number().int().min(1).max(512),
+    uso: n.min(0).max(100).nullable().optional(),
+    carga: z.array(n).max(3).nullable().optional(),
+  }),
+  ram: usado,
+  swap: usado,
+  disco: z.object({ total: inteiro, usado: inteiro }).nullable().optional(),
+  apps: z
+    .array(
+      z.object({
+        nome: txt(80),
+        container: txt(80),
+        projeto: txt(80),
+        tipo: txt(20),
+        estado: txt(20),
+        saude: z.enum(["saudavel", "doente"]).nullable().optional(),
+        cpu: n.min(0).transform((x) => Math.min(100, x)),
+        ram: inteiro,
+      }),
+    )
+    .max(100)
+    .nullable()
+    .optional(),
+  versoes: z.object({ docker: txt(40), coolify: txt(40) }).nullable().optional(),
+  seguranca: z
+    .object({
+      fail2ban: z.boolean().nullable().optional(),
+      bloqueados: inteiro.nullable().optional(),
+      bloqueados_total: inteiro.nullable().optional(),
+      ssh_senha: z.boolean().nullable().optional(),
+      ssh_root: txt(40),
+      atualizacao_automatica: z.boolean().nullable().optional(),
+      pendentes: inteiro.nullable().optional(),
+      pendentes_seguranca: inteiro.nullable().optional(),
+    })
+    .nullable()
+    .optional(),
+  backup: z
+    .object({ quantos: inteiro, ultimo: inteiro.nullable().optional(), tamanho: inteiro.nullable().optional() })
+    .nullable()
+    .optional(),
+});
+
+export type Leitura = z.output<typeof esquemaLeitura>;
+export type App = NonNullable<Leitura["apps"]>[number];
+
+/** Guarda uma leitura. Mais de uma por minuto é ignorada; guarda 8 dias. */
+export async function registrarLeitura(corpo: unknown) {
+  const leitura = esquemaLeitura.parse(corpo);
+  const s = sql();
+  const [recente] = await s<{ ok: boolean }[]>`
+    select true as ok from vps_leituras where recebido_em > now() - interval '60 seconds' limit 1
+  `;
+  if (recente) return false;
+  await s`insert into vps_leituras (dados) values (${s.json(leitura as never)})`;
+  await s`delete from vps_leituras where recebido_em < now() - interval '8 days'`;
+  return true;
+}
+
+export async function ultimaLeitura() {
+  const [l] = await sql()<{ recebido_em: string; dados: Leitura }[]>`
+    select recebido_em, dados from vps_leituras order by recebido_em desc limit 1
+  `;
+  return l ?? null;
+}
+
+export type Ponto = { t: string; cpu: number | null; ram: number | null };
+
+/** Últimas 24 horas em blocos de 15 minutos (média de cada bloco). */
+export async function historico(): Promise<Ponto[]> {
+  const linhas = await sql()<{ t: Date; cpu: number | null; ram: number | null }[]>`
+    select date_bin('15 minutes', recebido_em, timestamptz '2000-01-01') as t,
+      round(avg((dados->'cpu'->>'uso')::numeric), 1)::float8 as cpu,
+      round(avg(100 * (dados->'ram'->>'usada')::numeric / nullif((dados->'ram'->>'total')::numeric, 0)), 1)::float8 as ram
+    from vps_leituras
+    where recebido_em > now() - interval '24 hours'
+    group by 1 order by 1
+  `;
+  return linhas.map((l) => ({ t: new Date(l.t).toISOString(), cpu: l.cpu, ram: l.ram }));
+}
+
+// ─── Dados de pagamento ────────────────────────────────────────────────────
+
+export type Vps = {
+  nome: string;
+  provedor: string;
+  plano: string;
+  regiao: string;
+  contratado_em: string | null;
+  vence_em: string | null;
+  valor_centavos: number | null;
+  renovacao_centavos: number | null;
+  frequencia: "mensal" | "anual";
+  reembolso_ate: string | null;
+  notas: string;
+  atualizado_em: string;
+};
+
+export async function lerVps(): Promise<Vps | null> {
+  const [v] = await sql()<Vps[]>`
+    select nome, provedor, plano, regiao,
+      to_char(contratado_em, 'YYYY-MM-DD') as contratado_em,
+      to_char(vence_em, 'YYYY-MM-DD') as vence_em,
+      valor_centavos, renovacao_centavos, frequencia,
+      to_char(reembolso_ate, 'YYYY-MM-DD') as reembolso_ate,
+      notas, atualizado_em
+    from vps where id = 1
+  `;
+  return v ?? null;
+}
+
+const data = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Data no formato AAAA-MM-DD")
+  .nullable()
+  .optional()
+  .or(z.literal("").transform(() => null));
+const valorOpc = z
+  .union([z.string(), z.number()])
+  .nullable()
+  .optional()
+  .transform((v, ctx) => {
+    if (v === null || v === undefined || v === "") return null;
+    const c = paraCentavos(v);
+    if (!Number.isFinite(c) || c < 0 || c > 1_000_000_000) {
+      ctx.addIssue({ code: "custom", message: "Escreva o valor, por exemplo 108,99" });
+      return z.NEVER;
+    }
+    return c;
+  });
+
+export const esquemaVps = z.object({
+  nome: z.string().trim().min(1, "Dê um nome para a VPS").max(80),
+  provedor: z.string().trim().max(60).default(""),
+  plano: z.string().trim().max(60).default(""),
+  regiao: z.string().trim().max(60).default(""),
+  contratado_em: data,
+  vence_em: data,
+  valor: valorOpc,
+  renovacao: valorOpc,
+  frequencia: z.enum(["mensal", "anual"]).default("mensal"),
+  reembolso_ate: data,
+  notas: z.string().max(4000, "As anotações passaram de 4.000 letras").default(""),
+});
+
+export async function salvarVps(entrada: z.input<typeof esquemaVps>) {
+  const v = esquemaVps.parse(entrada);
+  await sql()`
+    insert into vps (id, nome, provedor, plano, regiao, contratado_em, vence_em, valor_centavos, renovacao_centavos, frequencia, reembolso_ate, notas)
+    values (1, ${v.nome}, ${v.provedor}, ${v.plano}, ${v.regiao}, ${v.contratado_em ?? null}, ${v.vence_em ?? null},
+      ${v.valor}, ${v.renovacao}, ${v.frequencia}, ${v.reembolso_ate ?? null}, ${v.notas})
+    on conflict (id) do update set
+      nome = excluded.nome, provedor = excluded.provedor, plano = excluded.plano, regiao = excluded.regiao,
+      contratado_em = excluded.contratado_em, vence_em = excluded.vence_em,
+      valor_centavos = excluded.valor_centavos, renovacao_centavos = excluded.renovacao_centavos,
+      frequencia = excluded.frequencia, reembolso_ate = excluded.reembolso_ate, notas = excluded.notas,
+      atualizado_em = now()
+  `;
+}
+
+/**
+ * "Já paguei": o vencimento anda um mês (ou um ano) e, a partir daí, o valor
+ * pago passa a ser o da renovação.
+ */
+export async function marcarPago() {
+  await sql()`
+    update vps set
+      vence_em = vence_em + case when frequencia = 'anual' then interval '1 year' else interval '1 month' end,
+      valor_centavos = coalesce(renovacao_centavos, valor_centavos),
+      atualizado_em = now()
+    where id = 1 and vence_em is not null
+  `;
+}
+
+/** Dias até a data (AAAA-MM-DD), contando no fuso de Florianópolis. Negativo se já passou. */
+export function diasAte(iso: string, hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })) {
+  const [a, m, d] = iso.split("-").map(Number);
+  const [ha, hm, hd] = hoje.split("-").map(Number);
+  return Math.round((Date.UTC(a, m - 1, d) - Date.UTC(ha, hm - 1, hd)) / 86_400_000);
+}
+
+/** Medidor calado há mais de 15 minutos. */
+export const semNoticia = (recebidoEm: string | Date) => Date.now() - new Date(recebidoEm).getTime() > 15 * 60_000;

@@ -531,6 +531,7 @@ export async function numerosGerais() {
       feitas_semana: number;
       ideias_novas: number;
       a_receber_atrasados: number;
+      vps_alertas: number;
     }[]
   >`
     select
@@ -544,7 +545,9 @@ export async function numerosGerais() {
       (select count(*)::int from recebimentos r where r.pago_em is null
         and r.valor_centavos > (select coalesce(sum(x.valor_centavos), 0) from recebimento_partes x where x.recebimento_id = r.id and x.pago_em is not null)
         and (r.vencimento < ${hojeSql(s)} or exists (select 1 from recebimento_partes x
-          where x.recebimento_id = r.id and x.pago_em is null and x.vencimento < ${hojeSql(s)}))) as a_receber_atrasados`;
+          where x.recebimento_id = r.id and x.pago_em is null and x.vencimento < ${hojeSql(s)}))) as a_receber_atrasados,
+      (select count(*)::int from avisos where visto_em is null)
+        + (select count(*)::int from vps where vence_em <= ${hojeSql(s)} + 7) as vps_alertas`;
   return n;
 }
 

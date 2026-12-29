@@ -8,6 +8,7 @@ import { exigirDono } from "@/painel/sessao";
 import { revogarToken } from "@/painel/oauth";
 import * as dinheiro from "@/painel/dinheiro";
 import * as avisos from "@/painel/avisos";
+import * as vps from "@/painel/vps";
 
 export type Estado = { erro?: string; ok?: string } | null;
 
@@ -405,5 +406,36 @@ export async function desconectar(f: FormData) {
 export async function verAvisos() {
   await exigirDono();
   await avisos.marcarAvisosVistos();
+  revalidatePath("/painel", "layout");
+}
+
+// ─── VPS ───────────────────────────────────────────────────────────────────
+
+export async function salvarVps(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    await vps.salvarVps({
+      nome: txt(f, "nome") ?? "",
+      provedor: txt(f, "provedor") ?? "",
+      plano: txt(f, "plano") ?? "",
+      regiao: txt(f, "regiao") ?? "",
+      contratado_em: txt(f, "contratado_em") || null,
+      vence_em: txt(f, "vence_em") || null,
+      valor: txt(f, "valor") || null,
+      renovacao: txt(f, "renovacao") || null,
+      frequencia: (txt(f, "frequencia") as "mensal" | "anual") || "mensal",
+      reembolso_ate: txt(f, "reembolso_ate") || null,
+      notas: txt(f, "notas") ?? "",
+    });
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+  revalidatePath("/painel", "layout");
+  return { ok: "Salvo." };
+}
+
+export async function pagueiVps() {
+  await exigirDono();
+  await vps.marcarPago();
   revalidatePath("/painel", "layout");
 }
