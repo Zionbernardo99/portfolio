@@ -8,17 +8,27 @@ export const sha256 = (texto: string) => createHash("sha256").update(texto).dige
 let chaveCache: Buffer | null = null;
 
 /**
- * Chave das assinaturas (cookie de sessão e estado do login). Usa PAINEL_SEGREDO
- * se existir; senão deriva dos segredos que o painel já precisa ter, para não
- * exigir mais uma variável. Trocar qualquer um deles só desloga.
+ * Segredo de onde saem as chaves do painel. Usa PAINEL_SEGREDO se existir;
+ * senão deriva dos segredos que o painel já precisa ter, para não exigir mais
+ * uma variável. Trocar qualquer um deles desloga e muda o endereço dos avisos
+ * do Coolify (ver avisos.ts).
  */
+function base() {
+  const b = config.segredo || `${config.bancoUrl}|${config.githubClientSecret}`;
+  if (b.length < 32) throw new Error("Painel sem segredo configurado.");
+  return b;
+}
+
+/** Chave das assinaturas (cookie de sessão e estado do login). */
 function chave() {
   if (chaveCache) return chaveCache;
-  const base = config.segredo || `${config.bancoUrl}|${config.githubClientSecret}`;
-  if (base.length < 32) throw new Error("Painel sem segredo configurado.");
-  chaveCache = Buffer.from(hkdfSync("sha256", base, "painel-zion", "assinatura-v1", 32));
+  chaveCache = Buffer.from(hkdfSync("sha256", base(), "painel-zion", "assinatura-v1", 32));
   return chaveCache;
 }
+
+/** Chave separada para outro uso: saber uma não revela a outra. */
+export const chaveDerivada = (uso: string) =>
+  Buffer.from(hkdfSync("sha256", base(), "painel-zion", uso, 32)).toString("base64url");
 
 /** Assina um objeto com validade (segundos). */
 export function assinar(dados: Record<string, unknown>, validadeSeg: number) {

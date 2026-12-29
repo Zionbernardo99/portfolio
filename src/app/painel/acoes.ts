@@ -7,6 +7,7 @@ import * as dados from "@/painel/dados";
 import { exigirDono } from "@/painel/sessao";
 import { revogarToken } from "@/painel/oauth";
 import * as dinheiro from "@/painel/dinheiro";
+import * as avisos from "@/painel/avisos";
 
 export type Estado = { erro?: string; ok?: string } | null;
 
@@ -397,4 +398,12 @@ export async function desconectar(f: FormData) {
   await exigirDono();
   await revogarToken(txt(f, "_token") ?? "");
   revalidatePath("/painel/conector");
+}
+
+// ─── Avisos da VPS ─────────────────────────────────────────────────────────
+
+export async function verAvisos() {
+  await exigirDono();
+  await avisos.marcarAvisosVistos();
+  revalidatePath("/painel", "layout");
 }

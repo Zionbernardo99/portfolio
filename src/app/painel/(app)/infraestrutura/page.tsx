@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { atualizarServicos } from "@/app/painel/acoes";
 import { AvisoChave } from "@/components/painel/aviso-chave";
+import { AvisosVps } from "@/components/painel/avisos-vps";
 import { Enviar } from "@/components/painel/cliente";
 import { LogoServico, nomeDoServico } from "@/components/painel/logo";
 import { ProjetoDoRecurso, type Ligacao, type ProjetoCurto } from "@/components/painel/recurso";
@@ -51,6 +52,8 @@ export default async function Infraestrutura() {
       >
         Hospedagem e bancos
       </Titulo>
+
+      <AvisosVps />
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {leituras.map(([prov, l]) => (
