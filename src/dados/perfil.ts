@@ -129,7 +129,7 @@ export const perfil = {
   nascimento: "2008-01-09",
   cidade: "Florianópolis, SC",
   /** Endereço do site no ar. Troque se ligar um domínio próprio. */
-  site: "https://zionbernardo.vercel.app",
+  site: "https://zionbernardo.tech",
   /**
    * Coloque sua foto em `public/foto.jpg` e escreva "/foto.jpg" aqui.
    * Vazio ("") mostra suas iniciais no lugar.

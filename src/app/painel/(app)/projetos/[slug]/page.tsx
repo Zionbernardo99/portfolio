@@ -283,7 +283,7 @@ export default async function PaginaProjeto({
                 <ChevronDown aria-hidden className="pn-seta-sanfona size-4 text-suave" />
               </summary>
               <p className="mt-2 text-xs text-suave">
-                Ligado, o projeto aparece em zionbernardo.vercel.app com o resumo, a descrição, as funcionalidades, as
+                Ligado, o projeto aparece em zionbernardo.tech com o resumo, a descrição, as funcionalidades, as
                 tecnologias e as fotos daqui. Muda na hora.
               </p>
               <FormAcao acao={salvarPortfolio} className="mt-4 grid gap-3">

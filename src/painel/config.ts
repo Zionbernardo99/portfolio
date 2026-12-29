@@ -6,7 +6,7 @@ import "server-only";
  */
 export const config = {
   /** Endereço público do site, usado no login e no conector. */
-  url: (process.env.PAINEL_URL ?? "https://zionbernardo.vercel.app").replace(/\/$/, ""),
+  url: (process.env.PAINEL_URL ?? "https://zionbernardo.tech").replace(/\/$/, ""),
   /** Conexão do Postgres (Supabase, "Transaction pooler"). */
   bancoUrl: process.env.DATABASE_URL ?? "",
   /** App OAuth do GitHub usado no login. */

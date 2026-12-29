@@ -11,7 +11,7 @@ import { lerGithub, lerTudo, type Recurso } from "./servicos";
  * ligado: é o "prompt" fixo de como usar o painel.
  */
 
-export const INSTRUCOES = `Painel do Zion: o lugar onde o Zion Bernardo acompanha TODOS os projetos dele (pessoais, de clientes, do trabalho e de estudo), com a situação de cada um, as tarefas, as ideias, os repositórios do GitHub, o que está hospedado na Vercel, Netlify, Cloudflare, Supabase e Neon, e um resumo por semana. Ele lê o painel em zionbernardo.vercel.app/painel; você registra e consulta por aqui. Escreva sempre em português do Brasil, simples e direto.
+export const INSTRUCOES = `Painel do Zion: o lugar onde o Zion Bernardo acompanha TODOS os projetos dele (pessoais, de clientes, do trabalho e de estudo), com a situação de cada um, as tarefas, as ideias, os repositórios do GitHub, o que está hospedado na Vercel, Netlify, Cloudflare, Supabase e Neon, e um resumo por semana. Ele lê o painel em zionbernardo.tech/painel; você registra e consulta por aqui. Escreva sempre em português do Brasil, simples e direto.
 
 Quando usar:
 - Ao começar a falar de um projeto do Zion, chame ver_projeto para saber a situação, o próximo passo e as tarefas abertas antes de responder.
