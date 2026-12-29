@@ -17,7 +17,7 @@ import subprocess
 import time
 import urllib.request
 
-VERSAO = 1
+VERSAO = 2
 ARQUIVO_ENDERECO = "/etc/painel-vps.env"
 
 
@@ -56,8 +56,11 @@ def tempos_cpu():
 
 
 def cpu():
+    # O cron roda no segundo zero, junto com as tarefas do próprio Coolify.
+    # Espera elas passarem e mede 5 segundos, para não pegar só o pico.
+    time.sleep(20)
     total1, ocioso1 = tempos_cpu()
-    time.sleep(1)
+    time.sleep(5)
     total2, ocioso2 = tempos_cpu()
     dt = total2 - total1
     uso = 0.0 if dt <= 0 else 100.0 * (1 - (ocioso2 - ocioso1) / dt)
@@ -139,8 +142,8 @@ def docker(nucleos):
         apps.append({
             "nome": (recurso or nome)[:80],
             "container": nome[:80],
-            "projeto": (projeto or ("coolify" if nome.startswith("coolify") else ""))[:80],
-            "tipo": (tipo or ("sistema" if nome.startswith("coolify") else ""))[:20],
+            "projeto": (projeto or ("coolify" if "coolify" in nome else ""))[:80],
+            "tipo": (tipo or ("sistema" if "coolify" in nome else ""))[:20],
             "estado": estado[:20],
             "saude": saude,
             "cpu": round(c, 2),
