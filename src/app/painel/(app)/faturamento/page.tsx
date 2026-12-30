@@ -59,7 +59,8 @@ function LinhaDoProjeto({ l, maximo }: { l: LinhaProjeto; maximo: number }) {
         <div className="min-w-0 flex-1">
           {l.slug ? (
             <Link
-              href={`/painel/projetos/${l.slug}`}
+              href={`/painel/projetos/${l.slug}#faturamento`}
+              title={`Ver o faturamento de ${l.nome}`}
               className="font-display font-semibold text-texto after:absolute after:inset-0 after:z-[1] after:rounded-2xl focus-visible:outline-none"
             >
               {l.nome}

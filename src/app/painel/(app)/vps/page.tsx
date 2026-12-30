@@ -7,18 +7,23 @@ import { Confirmar } from "@/components/painel/cliente";
 import { reais } from "@/components/painel/dinheiro";
 import { LogoProjeto } from "@/components/painel/logo";
 import { Markdown } from "@/components/painel/markdown";
+import { AvisoControle, ControleApp } from "@/components/painel/controle-app";
+import { Medidor } from "@/components/painel/medidor";
 import { EditarVps } from "@/components/painel/vps";
 import { GraficoVps } from "@/components/painel/vps-grafico";
 import { botaoPequeno, botaoSecundario, Cartao, dataCurta, Estado, quando, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
 import { config } from "@/painel/config";
+import { coolifyLigado, recursoDoContainer, recursosCoolify, type RecursoCoolify } from "@/painel/coolify";
 import { listarProjetos } from "@/painel/dados";
 import type { Tom } from "@/painel/servicos";
 import {
   alertasVps,
   BACKUP_VELHO,
   chaveMedidor,
+  desligadoDeProposito,
   diasAte,
   erroBanco,
+  FAIXAS,
   historico,
   hostDe,
   lerVps,
@@ -162,50 +167,36 @@ function Situacao({ l }: { l: { recebido_em: string; dados: Leitura } | null }) 
 
 // ─── Medidores ─────────────────────────────────────────────────────────────
 
-const faixa = (v: number) =>
-  v >= 90
-    ? { tom: "erro" as Tom, texto: "No limite", cor: "#dc3c3d" }
-    : v >= 75
-      ? { tom: "alerta" as Tom, texto: "Apertado", cor: "#fbb315" }
-      : { tom: "ok" as Tom, texto: "Folgado", cor: "#338ced" };
-
-function Medidor({ titulo, valor, detalhe }: { titulo: string; valor: number | null; detalhe: string }) {
-  const f = valor === null ? null : faixa(valor);
-  return (
-    <Cartao>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-suave">{titulo}</p>
-        {f && <Estado tom={f.tom}>{f.texto}</Estado>}
-      </div>
-      <p className="mt-2 font-display text-3xl font-semibold tabular-nums tracking-tight text-texto">{valor === null ? "Sem leitura" : pct(valor)}</p>
-      <div
-        className="mt-3 h-2 overflow-hidden rounded-full bg-[#338ced]/15"
-        role="meter"
-        aria-label={titulo}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={valor ?? undefined}
-      >
-        {f && valor !== null && valor > 0 && (
-          <div className="pn-barra h-full w-full rounded-full" style={{ background: f.cor, scale: `${Math.max(valor, 1.5) / 100} 1` }} />
-        )}
-      </div>
-      <p className="mt-2 text-xs text-apagado">{detalhe}</p>
-    </Cartao>
-  );
-}
-
 // ─── O que roda na VPS ─────────────────────────────────────────────────────
 
 type ProjetoCurto = { slug: string; nome: string; logo: string };
 
-function estadoApp(a: App): { tom: Tom; texto: string } {
-  if (a.estado !== "running") return { tom: a.estado === "exited" ? "erro" : "alerta", texto: a.estado === "exited" ? "Parado" : (a.estado ?? "?") };
-  if (a.saude === "doente") return { tom: "erro", texto: "Com problema" };
-  return { tom: "ok", texto: "Rodando" };
+function estadoApp(a: App, r: RecursoCoolify | null, desligados: string[]): { tom: Tom; texto: string; rodando: boolean } {
+  // O Coolify sabe na hora; a leitura do medidor pode ter até 5 minutos.
+  const estado = r?.estado || a.estado;
+  const rodando = estado === "running";
+  // O construtor do Coolify só liga durante um deploy: parado é o normal dele.
+  if (!rodando && a.nome?.startsWith("buildx_buildkit")) return { tom: "neutro", texto: "Só no deploy", rodando };
+  if (["starting", "restarting"].includes(estado ?? "")) return { tom: "alerta", texto: "Ligando", rodando };
+  if (!rodando && desligadoDeProposito(a.container, desligados)) return { tom: "neutro", texto: "Desligado", rodando };
+  if (!rodando) return { tom: estado === "exited" || estado === "stopped" ? "erro" : "alerta", texto: estado === "exited" || estado === "stopped" ? "Parado" : (estado ?? "?"), rodando };
+  if (a.saude === "doente") return { tom: "erro", texto: "Com problema", rodando };
+  return { tom: "ok", texto: "Rodando", rodando };
 }
 
-function Apps({ apps, ramTotal, projetos }: { apps: App[]; ramTotal: number; projetos: ProjetoCurto[] }) {
+function Apps({
+  apps,
+  ramTotal,
+  projetos,
+  recursos,
+  desligados,
+}: {
+  apps: App[];
+  ramTotal: number;
+  projetos: ProjetoCurto[];
+  recursos: RecursoCoolify[];
+  desligados: string[];
+}) {
   const grupos = new Map<string, App[]>();
   for (const a of apps) {
     const k = a.projeto || "";
@@ -239,18 +230,24 @@ function Apps({ apps, ramTotal, projetos }: { apps: App[]; ramTotal: number; pro
               </div>
               <ul className="divide-y divide-borda">
                 {g.itens.map((a) => {
-                  const e = estadoApp(a);
+                  // O próprio Coolify não aparece no menu: desligar ele derruba tudo.
+                  const r = g.chave === "coolify" ? null : recursoDoContainer(a.container, recursos);
+                  const e = estadoApp(a, r, desligados);
                   const parte = ramTotal > 0 ? a.ram / ramTotal : 0;
                   return (
-                    <li key={a.container ?? a.nome} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1.5 px-5 py-2.5 sm:grid-cols-[minmax(0,14rem)_auto_1fr_auto]">
+                    <li
+                      key={a.container ?? a.nome}
+                      className="pn-app grid grid-cols-[1fr_auto_2rem] items-center gap-x-3 gap-y-1.5 px-5 py-2.5 sm:grid-cols-[minmax(0,14rem)_auto_1fr_auto_2rem] sm:gap-x-4"
+                    >
                       <span className="min-w-0 truncate text-sm text-texto" title={a.container ?? undefined}>
                         {a.nome}
                       </span>
                       <Estado tom={e.tom}>{e.texto}</Estado>
-                      <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-[#e76624]/15 sm:col-span-1" title={`Memória: ${tamanho(a.ram)}`}>
+                      <span className="size-8 sm:order-last">{r && <ControleApp uuid={r.uuid} nome={r.nome} rodando={e.rodando} />}</span>
+                      <div className="col-span-3 h-1.5 overflow-hidden rounded-full bg-[#e76624]/15 sm:col-span-1" title={`Memória: ${tamanho(a.ram)}`}>
                         {a.ram > 0 && <div className="pn-barra h-full w-full rounded-full bg-[#e76624]" style={{ scale: `${Math.max(parte, 0.01)} 1` }} />}
                       </div>
-                      <span className="col-span-2 text-right font-mono text-xs tabular-nums text-suave sm:col-span-1 sm:w-36">
+                      <span className="col-span-3 text-right font-mono text-xs tabular-nums text-suave sm:col-span-1 sm:w-36">
                         {tamanho(a.ram)} · {pct(a.cpu)}
                       </span>
                     </li>
@@ -474,10 +471,40 @@ function Backups({ d }: { d: Leitura }) {
   );
 }
 
+/** Passo a passo para criar a chave do Coolify (só aparece enquanto não tem). */
+function ComoControlar() {
+  return (
+    <details className="pn-sanfona mt-4 rounded-2xl border border-borda bg-superficie/80 px-5 py-4">
+      <summary className="cursor-pointer text-sm font-medium text-texto">Ligar, desligar e apagar os apps daqui</summary>
+      <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-suave">
+        <li>
+          No Coolify, abra <span className="text-texto">Settings</span>, <span className="text-texto">Advanced</span> e ligue{" "}
+          <span className="text-texto">API Access</span>. Deixe a lista de IPs permitidos vazia.
+        </li>
+        <li>
+          Abra <span className="text-texto">Keys &amp; Tokens</span>, <span className="text-texto">API tokens</span> e crie uma chave com só{" "}
+          <span className="font-mono text-texto">read</span>, <span className="font-mono text-texto">deploy</span> e{" "}
+          <span className="font-mono text-texto">delete</span>.
+        </li>
+        <li>
+          Na Vercel, no projeto zionbernardo, guarde a chave como <span className="font-mono text-texto">COOLIFY_TOKEN</span> (marque Sensitive) e
+          faça um Redeploy.
+        </li>
+      </ol>
+    </details>
+  );
+}
+
 // ─── Página ────────────────────────────────────────────────────────────────
 
 export default async function PaginaVps() {
-  const [v, l, pontos, projetos] = await Promise.all([lerVps(), ultimaLeitura(), historico(), listarProjetos({ incluirArquivados: true })]);
+  const [v, l, pontos, projetos, coolify] = await Promise.all([
+    lerVps(),
+    ultimaLeitura(),
+    historico(),
+    listarProjetos({ incluirArquivados: true }),
+    recursosCoolify(),
+  ]);
   const d = l?.dados;
   const ram = d?.ram;
   const disco = d?.disco;
@@ -524,16 +551,19 @@ export default async function PaginaVps() {
           <div className="grid gap-4 sm:grid-cols-3">
             <Medidor
               titulo="Processador"
+              faixas={FAIXAS.processador}
               valor={d.cpu.uso ?? null}
               detalhe={`${d.cpu.nucleos} ${d.cpu.nucleos === 1 ? "núcleo" : "núcleos"}${d.cpu.carga ? ` · carga ${d.cpu.carga.map((c) => c.toLocaleString("pt-BR")).join(" · ")}` : ""}`}
             />
             <Medidor
               titulo="Memória"
+              faixas={FAIXAS.memoria}
               valor={ram && ram.total ? (100 * ram.usada) / ram.total : null}
               detalhe={ram ? `${gb(ram.usada)} de ${gb(ram.total)}` : "Sem leitura"}
             />
             <Medidor
               titulo="Disco"
+              faixas={FAIXAS.disco}
               valor={disco && disco.total ? (100 * disco.usado) / disco.total : null}
               detalhe={disco ? `${gb(disco.usado)} de ${gb(disco.total)} · ${gb(disco.total - disco.usado)} livres` : "Sem leitura"}
             />
@@ -574,7 +604,17 @@ export default async function PaginaVps() {
           <Subtitulo>
             O que roda nela <span className="ml-1 text-sm font-normal text-apagado">memória e processador de cada projeto</span>
           </Subtitulo>
-          {d.apps.length ? <Apps apps={d.apps} ramTotal={ram?.total ?? 0} projetos={projetos} /> : <Vazio>Nada rodando no Docker.</Vazio>}
+          {coolify?.erro && (
+            <p role="alert" className="mb-3 flex items-center gap-1.5 text-xs text-amber-300">
+              <CircleAlert className="size-3.5 shrink-0" aria-hidden /> Ligar e desligar daqui não está funcionando: {coolify.erro}
+            </p>
+          )}
+          {d.apps.length ? (
+            <Apps apps={d.apps} ramTotal={ram?.total ?? 0} projetos={projetos} recursos={coolify?.lista ?? []} desligados={l?.desligados ?? []} />
+          ) : (
+            <Vazio>Nada rodando no Docker.</Vazio>
+          )}
+          {coolifyLigado() ? <AvisoControle /> : <ComoControlar />}
         </section>
       )}
 

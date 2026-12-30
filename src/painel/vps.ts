@@ -141,10 +141,29 @@ export async function registrarLeitura(corpo: unknown) {
 }
 
 export async function ultimaLeitura() {
-  const [l] = await sql()<{ recebido_em: string; dados: Leitura }[]>`
-    select recebido_em, dados from vps_leituras order by recebido_em desc limit 1
+  const [l] = await sql()<{ recebido_em: string; dados: Leitura; desligados: string[] }[]>`
+    select recebido_em, dados, coalesce((select desligados from vps where id = 1), '{}') as desligados
+    from vps_leituras order by recebido_em desc limit 1
   `;
   return l ?? null;
+}
+
+/** O container é do app do Coolify com esse código? ("uuid", "uuid-data" ou "nome-uuid") */
+export const containerDoApp = (container: string | null | undefined, uuid: string) =>
+  !!container && (container === uuid || container.startsWith(`${uuid}-`) || container.endsWith(`-${uuid}`));
+
+/** Desligado de propósito pelo painel: some dos avisos até ligar de novo. */
+export const desligadoDeProposito = (container: string | null | undefined, desligados: readonly string[] = []) =>
+  desligados.some((u) => containerDoApp(container, u));
+
+/** Anota (ou tira) um app como desligado de propósito. */
+export async function marcarDesligado(uuid: string, desligado: boolean) {
+  const s = sql();
+  if (desligado) {
+    await s`update vps set desligados = array_append(array_remove(desligados, ${uuid}), ${uuid}) where id = 1 and cardinality(desligados) < 50`;
+  } else {
+    await s`update vps set desligados = array_remove(desligados, ${uuid}) where id = 1`;
+  }
 }
 
 export type Ponto = { t: string; cpu: number | null; ram: number | null };
@@ -300,6 +319,18 @@ export const hostDe = (url: string) => {
   }
 };
 
+/**
+ * A partir de quanto cada medidor fica amarelo e vermelho. Hoje o processador
+ * fica entre 1% e 4%: passar de 30% já é fora do normal e 70% é a VPS sofrendo
+ * (num deploy ela sobe sozinha por alguns minutos). A memória precisa de folga
+ * para os deploys, que usam 1 a 2 GB. O disco enche devagar com os backups.
+ */
+export const FAIXAS = {
+  processador: { alerta: 30, erro: 70 },
+  memoria: { alerta: 65, erro: 85 },
+  disco: { alerta: 70, erro: 85 },
+} as const;
+
 export type Alerta = { tom: "alerta" | "erro"; texto: string };
 
 /**
@@ -307,7 +338,7 @@ export type Alerta = { tom: "alerta" | "erro"; texto: string };
  * disco ou memória no limite, proteção desligada, app parado, backup velho
  * ou com erro e site fora do ar.
  */
-export function alertasVps(l: { recebido_em: string | Date; dados: Leitura } | null, agora = Date.now()): Alerta[] {
+export function alertasVps(l: { recebido_em: string | Date; dados: Leitura; desligados?: string[] } | null, agora = Date.now()): Alerta[] {
   if (!l) return [];
   const a: Alerta[] = [];
   const d = l.dados;
@@ -316,15 +347,16 @@ export function alertasVps(l: { recebido_em: string | Date; dados: Leitura } | n
     a.push({ tom: "erro", texto: `O medidor não manda notícia há ${segundos < 7200 ? `${Math.round(segundos / 60)} min` : `${Math.round(segundos / 3600)} h`}. A VPS pode ter caído.` });
   }
   const disco = d.disco?.total ? (100 * d.disco.usado) / d.disco.total : null;
-  if (disco !== null && disco >= 85) a.push({ tom: disco >= 95 ? "erro" : "alerta", texto: `O disco está ${Math.round(disco)}% cheio.` });
+  if (disco !== null && disco >= FAIXAS.disco.erro) a.push({ tom: disco >= 95 ? "erro" : "alerta", texto: `O disco está ${Math.round(disco)}% cheio.` });
   const ram = d.ram?.total ? (100 * d.ram.usada) / d.ram.total : null;
-  if (ram !== null && ram >= 90) a.push({ tom: "alerta", texto: `A memória está ${Math.round(ram)}% usada.` });
+  if (ram !== null && ram >= FAIXAS.memoria.erro) a.push({ tom: "alerta", texto: `A memória está ${Math.round(ram)}% usada.` });
   if (d.sistema?.reiniciar) a.push({ tom: "alerta", texto: "A VPS precisa reiniciar para terminar uma atualização." });
   const s = d.seguranca;
   if (s?.fail2ban === false) a.push({ tom: "erro", texto: "O fail2ban está desligado." });
   if (s?.ssh_senha) a.push({ tom: "erro", texto: "Dá para entrar na VPS com senha." });
   for (const app of d.apps ?? []) {
     if (app.projeto === "coolify" && app.estado !== "running") continue;
+    if (app.estado !== "running" && desligadoDeProposito(app.container, l.desligados)) continue;
     if (app.estado !== "running") a.push({ tom: "erro", texto: `${app.nome} está parado.` });
     else if (app.saude === "doente") a.push({ tom: "erro", texto: `${app.nome} está com problema.` });
   }
@@ -334,7 +366,7 @@ export function alertasVps(l: { recebido_em: string | Date; dados: Leitura } | n
   }
   for (const banco of d.bancos ?? []) {
     if (!banco.ativo) continue;
-    if (banco.erro) a.push({ tom: "erro", texto: `O backup do banco ${banco.nome} deu erro: ${erroBanco(banco.erro)}.` });
+    if (banco.erro) a.push({ tom: "erro", texto: `O backup do banco ${banco.nome} deu erro: ${erroBanco(banco.erro).replace(/\.$/, "")}.` });
     else if (banco.ultimo && d.medido_em - banco.ultimo > BACKUP_VELHO) a.push({ tom: "alerta", texto: `O backup do banco ${banco.nome} tem mais de um dia.` });
   }
   for (const site of d.sites ?? []) {

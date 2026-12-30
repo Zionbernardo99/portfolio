@@ -506,3 +506,18 @@ export async function excluirRecebimento(chave: string | number) {
   await sql()`delete from recebimentos where id = ${atual.id}`;
   return atual;
 }
+
+/** A conta de um projeto só: o que entrou, o que saiu e com o quê. */
+export async function faturamentoDoProjeto(projeto: string) {
+  const [gastos, recebimentos] = await Promise.all([listarGastos({ projeto }), listarRecebimentos({ projeto })]);
+  const recebido = recebimentos.reduce((t, r) => t + r.recebido_centavos, 0);
+  const a_receber = recebimentos.reduce((t, r) => t + r.falta_centavos, 0);
+  const taxas = recebimentos.reduce((t, r) => t + r.taxa_paga_centavos, 0);
+  const gasto_total = gastos.reduce((t, g) => t + g.total_centavos, 0);
+  const gasto_mensal = gastos.reduce((t, g) => t + g.mensal_centavos, 0);
+  return {
+    gastos,
+    recebimentos,
+    totais: { recebido, a_receber, taxas, gasto_total, gasto_mensal, saldo: recebido - gasto_total - taxas },
+  };
+}

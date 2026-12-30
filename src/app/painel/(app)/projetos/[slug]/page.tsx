@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronDown, ExternalLink, Eye, Globe, Pencil, Trash2 } from
 import { criarTarefa, excluirProjeto, salvarPortfolio, salvarProjeto } from "@/app/painel/acoes";
 import { Confirmar, Enviar, FormAcao } from "@/components/painel/cliente";
 import { Chave, Cores, Escolha } from "@/components/painel/campos";
+import { FaturamentoProjeto } from "@/components/painel/faturamento-projeto";
 import { FecharJanela, JanelaForm } from "@/components/painel/janela";
 import { LogoProjeto } from "@/components/painel/logo";
 import { OndeEsta } from "@/components/painel/onde-esta";
@@ -22,6 +23,7 @@ import {
   Vazio,
 } from "@/components/painel/ui";
 import { detalheProjeto, rotulos, SITUACOES, TIPOS } from "@/painel/dados";
+import { faturamentoDoProjeto } from "@/painel/dinheiro";
 import { hospedagemDoSite } from "@/painel/hospedagem";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +40,11 @@ export default async function PaginaProjeto({
   const d = await detalheProjeto(decodeURIComponent(slug));
   if (!d) notFound();
   const { projeto: p, tarefas, vinculos, ideias } = d;
-  const hospedagem = p.site_url ? await hospedagemDoSite(p.site_url) : null;
+  // Projeto do trabalho não entra no faturamento: o dinheiro dele é da empresa.
+  const [hospedagem, conta] = await Promise.all([
+    p.site_url ? hospedagemDoSite(p.site_url) : null,
+    p.tipo === "trabalho" ? null : faturamentoDoProjeto(p.slug),
+  ]);
   const abertas = tarefas.filter((t) => t.situacao === "a_fazer" || t.situacao === "fazendo");
   const feitas = tarefas.filter((t) => t.situacao === "feita");
   const canceladas = tarefas.filter((t) => t.situacao === "cancelada");
@@ -227,6 +233,8 @@ export default async function PaginaProjeto({
               </details>
             )}
           </Cartao>
+
+          {conta && <FaturamentoProjeto conta={conta} />}
 
           <Cartao>
             <Subtitulo>Sobre</Subtitulo>

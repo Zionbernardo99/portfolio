@@ -9,6 +9,7 @@ import { revogarToken } from "@/painel/oauth";
 import * as dinheiro from "@/painel/dinheiro";
 import * as avisos from "@/painel/avisos";
 import * as vps from "@/painel/vps";
+import { controlarRecurso, type AcaoApp } from "@/painel/coolify";
 
 export type Estado = { erro?: string; ok?: string } | null;
 
@@ -438,4 +439,18 @@ export async function pagueiVps() {
   await exigirDono();
   await vps.marcarPago();
   revalidatePath("/painel", "layout");
+}
+
+/** Liga, desliga, reinicia ou apaga um app da VPS pelo Coolify. */
+export async function controlarApp(uuid: string, acao: AcaoApp, confirmacao = ""): Promise<Estado> {
+  await exigirDono();
+  try {
+    const r = await controlarRecurso(String(uuid), acao, String(confirmacao ?? ""));
+    // Desligado de propósito não vira aviso de "está parado".
+    await vps.marcarDesligado(String(uuid), acao === "desligar");
+    revalidatePath("/painel/vps");
+    return { ok: r.texto };
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
 }
