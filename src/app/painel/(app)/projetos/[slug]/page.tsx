@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ChevronDown, ExternalLink, Eye, Globe, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Eye, Globe, Pencil, Trash2 } from "lucide-react";
 import { criarTarefa, excluirProjeto, salvarPortfolio, salvarProjeto } from "@/app/painel/acoes";
 import { Confirmar, Enviar, FormAcao } from "@/components/painel/cliente";
 import { Chave, Cores, Escolha } from "@/components/painel/campos";
+import { Recolhivel } from "@/components/painel/recolhivel";
 import { FaturamentoProjeto } from "@/components/painel/faturamento-projeto";
 import { FecharJanela, JanelaForm } from "@/components/painel/janela";
 import { LogoProjeto } from "@/components/painel/logo";
@@ -19,7 +20,6 @@ import {
   quando,
   rotulo,
   SituacaoProjeto,
-  Subtitulo,
   Vazio,
 } from "@/components/painel/ui";
 import { detalheProjeto, rotulos, SITUACOES, TIPOS } from "@/painel/dados";
@@ -197,11 +197,12 @@ export default async function PaginaProjeto({
             </Cartao>
           )}
 
-          <Cartao>
-            <Subtitulo acao={<NovaTarefa projeto={p.slug} acao={criarTarefa} pequeno />}>
-              Tarefas <span className="font-normal text-suave">· {abertas.length} abertas, {feitas.length} feitas</span>
-            </Subtitulo>
-            <div className="mt-4">
+          <Recolhivel
+            titulo="Tarefas"
+            extra={`· ${abertas.length} ${abertas.length === 1 ? "aberta" : "abertas"}, ${feitas.length} ${feitas.length === 1 ? "feita" : "feitas"}`}
+            acao={<NovaTarefa projeto={p.slug} acao={criarTarefa} pequeno />}
+          >
+            <div>
               {abertas.length ? (
                 <ul className="-mx-2">
                   {abertas.map((t) => (
@@ -232,12 +233,11 @@ export default async function PaginaProjeto({
                 </ul>
               </details>
             )}
-          </Cartao>
+          </Recolhivel>
 
           {conta && <FaturamentoProjeto conta={conta} />}
 
-          <Cartao>
-            <Subtitulo>Sobre</Subtitulo>
+          <Recolhivel titulo="Sobre">
             {p.resumo && <p className="text-texto">{p.resumo}</p>}
             {p.descricao && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-suave">{p.descricao}</p>}
             {p.funcionalidades.length > 0 && (
@@ -260,37 +260,31 @@ export default async function PaginaProjeto({
               </div>
             )}
             {!p.resumo && !p.descricao && <Vazio>Sem descrição ainda.</Vazio>}
-          </Cartao>
+          </Recolhivel>
 
           {ideias.length > 0 && (
-            <Cartao>
-              <Subtitulo>Ideia de origem</Subtitulo>
+            <Recolhivel titulo="Ideia de origem">
               {ideias.map((i) => (
                 <p key={i.id} className="text-sm text-suave">
                   #{i.numero} {i.titulo} · {quando(i.criado_em)}
                 </p>
               ))}
-            </Cartao>
+            </Recolhivel>
           )}
         </div>
 
         <div className="space-y-6">
-          <Cartao>
-            <Subtitulo>Onde está</Subtitulo>
+          <Recolhivel titulo="Onde está">
             <OndeEsta slug={p.slug} tipo={p.tipo} siteUrl={p.site_url} hospedagem={hospedagem} vinculos={vinculos} />
-          </Cartao>
+          </Recolhivel>
 
 
-          <Cartao>
-            <details className="pn-sanfona">
-              <summary className="flex cursor-pointer list-none items-center gap-2 font-display font-semibold">
-                <Eye className="size-4" /> Portfólio público
-                <span className={`ml-auto text-xs font-normal ${p.portfolio ? "text-emerald-300" : "text-apagado"}`}>
-                  {p.portfolio ? "Aparece no site" : "Escondido"}
-                </span>
-                <ChevronDown aria-hidden className="pn-seta-sanfona size-4 text-suave" />
-              </summary>
-              <p className="mt-2 text-xs text-suave">
+          <Recolhivel
+            titulo="Portfólio público"
+            aberta={false}
+            lado={<span className={`text-xs ${p.portfolio ? "text-emerald-300" : "text-apagado"}`}>{p.portfolio ? "Aparece no site" : "Escondido"}</span>}
+          >
+              <p className="text-xs text-suave">
                 Ligado, o projeto aparece em zionbernardo.tech com o resumo, a descrição, as funcionalidades, as
                 tecnologias e as fotos daqui. Muda na hora.
               </p>
@@ -316,8 +310,7 @@ export default async function PaginaProjeto({
                 </label>
                 <Enviar className={botao}>Salvar portfólio</Enviar>
               </FormAcao>
-            </details>
-          </Cartao>
+          </Recolhivel>
 
           <form action={excluirProjeto} className="text-right">
             <input type="hidden" name="_projeto" value={p.slug} />

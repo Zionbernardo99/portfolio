@@ -1,8 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarClock,
+  ChevronsDown,
   Receipt,
   Repeat,
 } from "lucide-react";
@@ -12,7 +14,26 @@ import type {
   Recebimento,
 } from "@/painel/dinheiro";
 import { reais } from "./dinheiro";
-import { Cartao, dataCurta } from "./ui";
+import { Recolhivel } from "./recolhivel";
+import { dataCurta } from "./ui";
+
+/** Quantas linhas aparecem antes de precisar rolar. */
+const VISIVEIS = 5;
+
+/** A lista mostra 5 e rola para o resto, avisando quantos têm embaixo. */
+function Rolagem({ quantos, children }: { quantos: number; children: ReactNode }) {
+  if (quantos <= VISIVEIS) return <ul className="-mx-2.5">{children}</ul>;
+  return (
+    <>
+      <ul className="pn-rolar -mx-2.5 overflow-y-auto overscroll-contain" tabIndex={0} aria-label={`Lista com ${quantos} itens, role para ver todos`}>
+        {children}
+      </ul>
+      <p className="mt-1 flex items-center gap-1 px-0 text-[11px] text-apagado">
+        <ChevronsDown className="size-3" aria-hidden /> Mais {quantos - VISIVEIS} para baixo
+      </p>
+    </>
+  );
+}
 
 type Conta = Awaited<ReturnType<typeof faturamentoDoProjeto>>;
 
@@ -48,7 +69,7 @@ function Numero({
   cor?: string;
 }) {
   return (
-    <div className="rounded-xl border border-borda bg-white/[0.02] px-3.5 py-3">
+    <div className="pn-fat-numero rounded-xl border border-borda bg-white/[0.02] px-3.5 py-3">
       <p className="text-xs text-suave">{titulo}</p>
       <p
         className={`mt-1 font-display text-lg font-semibold tabular-nums tracking-tight ${cor}`}
@@ -163,19 +184,8 @@ export function FaturamentoProjeto({ conta }: { conta: Conta }) {
   const pagos = recebimentos.filter((r) => r.pago_em).length;
 
   return (
-    <section id="faturamento" className="scroll-mt-6">
-      <Cartao className="pn-fat">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-          <div>
-            <h2 className="font-display text-base font-semibold text-texto">
-              Faturamento
-            </h2>
-            <p className="text-xs text-suave">
-              O que entrou menos os gastos e as taxas, até hoje.
-            </p>
-          </div>
-          {!vazio && <Saldo centavos={t.saldo} />}
-        </div>
+    <Recolhivel id="faturamento" className="pn-fat" titulo="Faturamento" lado={!vazio && <Saldo centavos={t.saldo} />}>
+        <p className="-mt-1 mb-4 text-xs text-suave">O que entrou menos os gastos e as taxas, até hoje.</p>
 
         {vazio ? (
           <p className="rounded-xl border border-dashed border-borda px-4 py-6 text-center text-sm text-suave">
@@ -230,9 +240,12 @@ export function FaturamentoProjeto({ conta }: { conta: Conta }) {
                 >
                   <ArrowDownLeft className="size-3.5 text-emerald-300" /> De
                   onde veio o dinheiro
+                  <span className="ml-auto font-normal text-apagado">
+                    {recebimentos.length} {recebimentos.length === 1 ? "ganho" : "ganhos"}
+                  </span>
                 </h3>
                 {recebimentos.length ? (
-                  <ul className="-mx-2.5">
+                  <Rolagem quantos={recebimentos.length}>
                     {recebimentos.map((r) => (
                       <Linha
                         key={r.id}
@@ -249,7 +262,7 @@ export function FaturamentoProjeto({ conta }: { conta: Conta }) {
                         cor="bg-emerald-400"
                       />
                     ))}
-                  </ul>
+                  </Rolagem>
                 ) : (
                   <p className="py-3 text-sm text-apagado">
                     Nenhum pagamento anotado.
@@ -264,9 +277,13 @@ export function FaturamentoProjeto({ conta }: { conta: Conta }) {
                 >
                   <ArrowUpRight className="size-3.5 text-rose-300" /> Para onde
                   foi
+                  <span className="ml-auto font-normal text-apagado">
+                    {gastos.length} {gastos.length === 1 ? "gasto" : "gastos"}
+                    {t.taxas > 0 && " + taxas"}
+                  </span>
                 </h3>
                 {saidas.length ? (
-                  <ul className="-mx-2.5">
+                  <Rolagem quantos={saidas.length}>
                     {saidas.map((s) => (
                       <Linha
                         key={s.chave}
@@ -280,7 +297,7 @@ export function FaturamentoProjeto({ conta }: { conta: Conta }) {
                         cor="bg-rose-400"
                       />
                     ))}
-                  </ul>
+                  </Rolagem>
                 ) : (
                   <p className="py-3 text-sm text-apagado">
                     Nenhum gasto anotado.
@@ -315,7 +332,6 @@ export function FaturamentoProjeto({ conta }: { conta: Conta }) {
             </p>
           </>
         )}
-      </Cartao>
-    </section>
+    </Recolhivel>
   );
 }

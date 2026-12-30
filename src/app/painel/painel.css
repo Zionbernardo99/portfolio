@@ -884,9 +884,9 @@
   pointer-events: none;
 }
 @keyframes pn-fat-chegou { 35% { opacity: 1; } }
-#faturamento:target .pn-fat::after { animation: pn-fat-chegou 1s var(--pn-saida) 200ms; }
+.pn-fat:target::after { animation: pn-fat-chegou 1s var(--pn-saida) 200ms; }
 @media (prefers-reduced-motion: reduce) {
-  #faturamento:target .pn-fat::after { animation: none; }
+  .pn-fat:target::after { animation: none; }
 }
 
 /* ── Aviso do controle dos apps (receita do toast): sobe ao entrar, desce ao sair ── */
@@ -903,4 +903,38 @@
 :root[data-mouse] {
   .pn-grupo-app > summary:hover { background: rgb(255 255 255 / 0.025); }
   .pn-grupo-app:hover { border-color: rgb(255 255 255 / 0.14); }
+}
+
+/* ── Caixas recolhíveis da página do projeto ─────────────────────────── */
+.pn-recolhivel > summary { transition: background-color 200ms ease; }
+:root[data-mouse] {
+  .pn-recolhivel > summary:hover { background-color: rgb(255 255 255 / 0.025); }
+  .pn-recolhivel > summary:hover .pn-seta-sanfona { color: var(--color-texto); }
+}
+
+/* ── Faturamento do projeto: lista de 5 que rola, quadros que sobem ──── */
+.pn-rolar {
+  /* 5 linhas inteiras (69px cada) e a pontinha da sexta sumindo num degradê. */
+  max-height: calc(5 * 69px + 1.25rem);
+  padding-bottom: 1.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.15) transparent;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 1.75rem), transparent);
+}
+.pn-fat-numero {
+  transition:
+    translate 200ms var(--pn-saida),
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+:root[data-mouse] {
+  .pn-fat-numero:hover {
+    translate: 0 -2px;
+    border-color: rgb(255 255 255 / 0.16);
+    background-color: rgb(255 255 255 / 0.045);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pn-fat-numero { transition: none; }
+  :root[data-mouse] .pn-fat-numero:hover { translate: none; }
 }
