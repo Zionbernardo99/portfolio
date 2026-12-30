@@ -192,7 +192,7 @@ const recente = (d: Date | string) => Date.now() - new Date(d).getTime() < 20_00
 
 /** Botões da linha: ficam embaixo do valor e aparecem ao passar o mouse. */
 const classeAcoes =
-  "flex items-center gap-1 transition-opacity duration-150 [@media(any-hover:hover)]:opacity-0 [@media(any-hover:hover)]:group-hover:opacity-100 [@media(any-hover:hover)]:group-focus-within:opacity-100";
+  "flex items-center gap-1 transition-opacity duration-150 [:root[data-mouse]_&]:opacity-0 [:root[data-mouse]_&]:group-hover:opacity-100 [:root[data-mouse]_&]:group-focus-within:opacity-100";
 
 const opcoesVezes: Opcao[] = Array.from({ length: 12 }, (_, i) => ({
   valor: String(i + 1),

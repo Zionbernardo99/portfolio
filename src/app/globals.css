@@ -1,15 +1,10 @@
 @import "tailwindcss";
 
-/* O hover: do Tailwind pergunta se ALGUM ponteiro passa por cima (any-hover),
-   não só o principal. Em notebook com tela de toque o Chrome pode eleger o
-   dedo como ponteiro principal e (hover: hover) dá falso mesmo com mouse. */
-@custom-variant hover {
-  @media (any-hover: hover) {
-    &:hover {
-      @slot;
-    }
-  }
-}
+/* O hover: do Tailwind só vale depois que um mouse de verdade se mexeu
+   (data-mouse no <html>, posto pelo layout raiz). Não usa (hover: hover) nem
+   (any-hover: hover): em alguns PCs com Windows o Chrome responde "não tem
+   mouse" mesmo com o mouse na mão, e todo efeito sumia. */
+@custom-variant hover (&:hover:where(:root[data-mouse] *));
 
 @theme {
   --color-fundo: #07070c;
