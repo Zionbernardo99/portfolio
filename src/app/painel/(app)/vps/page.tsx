@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CircleAlert, CircleCheck, CircleHelp, Database, Globe } from "lucide-react";
+import { CircleAlert, CircleCheck, CircleHelp, Database, Globe, Wrench } from "lucide-react";
 import { pagueiVps } from "@/app/painel/acoes";
 import { AvisosVps } from "@/components/painel/avisos-vps";
 import { Confirmar } from "@/components/painel/cliente";
@@ -12,14 +12,12 @@ import { Medidor } from "@/components/painel/medidor";
 import { EditarVps } from "@/components/painel/vps";
 import { GraficoVps } from "@/components/painel/vps-grafico";
 import { botaoPequeno, botaoSecundario, Cartao, dataCurta, Estado, quando, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
-import { config } from "@/painel/config";
 import { coolifyLigado, recursoDoContainer, recursosCoolify, type RecursoCoolify } from "@/painel/coolify";
 import { listarProjetos } from "@/painel/dados";
 import type { Tom } from "@/painel/servicos";
 import {
   alertasVps,
   BACKUP_VELHO,
-  chaveMedidor,
   desligadoDeProposito,
   diasAte,
   erroBanco,
@@ -130,7 +128,11 @@ function Situacao({ l }: { l: { recebido_em: string; dados: Leitura } | null }) 
           <Estado tom="neutro">Medidor desligado</Estado>
         </div>
         <p className="mt-2 text-sm text-apagado">
-          Ligue o medidor (lá embaixo, em “Como ligar o medidor”) para ver o uso, o que está rodando e as proteções.
+          Ligue o medidor para ver o uso, o que está rodando e as proteções. O passo a passo está em{" "}
+          <Link href="/painel/vps/instalar" className="text-violet-300 underline-offset-4 hover:underline">
+            Instalação
+          </Link>
+          .
         </p>
       </Cartao>
     );
@@ -356,7 +358,7 @@ function Atencao({ alertas }: { alertas: Alerta[] }) {
 
 function Sites({ sites, projetos }: { sites: Site[] | null | undefined; projetos: (ProjetoCurto & { site_url: string })[] }) {
   if (sites === undefined || sites === null) {
-    return <Vazio>Aparece quando o medidor estiver na versão nova. Rode de novo o comando de “Como ligar o medidor”.</Vazio>;
+    return <Vazio>Aparece quando o medidor estiver na versão nova. Rode de novo o comando de Instalação, em “Ligar o medidor”.</Vazio>;
   }
   if (!sites.length) {
     return <Vazio>Nenhum projeto com site ainda, ou a primeira conferência ainda não rodou (leva até 5 minutos).</Vazio>;
@@ -471,30 +473,6 @@ function Backups({ d }: { d: Leitura }) {
   );
 }
 
-/** Passo a passo para criar a chave do Coolify (só aparece enquanto não tem). */
-function ComoControlar() {
-  return (
-    <details className="pn-sanfona mt-4 rounded-2xl border border-borda bg-superficie/80 px-5 py-4">
-      <summary className="cursor-pointer text-sm font-medium text-texto">Ligar, desligar e apagar os apps daqui</summary>
-      <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-suave">
-        <li>
-          No Coolify, abra <span className="text-texto">Settings</span>, <span className="text-texto">Advanced</span> e ligue{" "}
-          <span className="text-texto">API Access</span>. Deixe a lista de IPs permitidos vazia.
-        </li>
-        <li>
-          Abra <span className="text-texto">Keys &amp; Tokens</span>, <span className="text-texto">API tokens</span> e crie uma chave com só{" "}
-          <span className="font-mono text-texto">read</span>, <span className="font-mono text-texto">deploy</span> e{" "}
-          <span className="font-mono text-texto">delete</span>.
-        </li>
-        <li>
-          Na Vercel, no projeto zionbernardo, guarde a chave como <span className="font-mono text-texto">COOLIFY_TOKEN</span> (marque Sensitive) e
-          faça um Redeploy.
-        </li>
-      </ol>
-    </details>
-  );
-}
-
 // ─── Página ────────────────────────────────────────────────────────────────
 
 export default async function PaginaVps() {
@@ -510,13 +488,6 @@ export default async function PaginaVps() {
   const disco = d?.disco;
   const itens = d ? protecoes(d) : [];
   const alertas = alertasVps(l);
-  const medidor = `${config.url}/api/painel/vps?chave=${chaveMedidor()}`;
-  const comando = [
-    `sudo curl -fsSL ${config.url}/vps/medidor.py -o /usr/local/bin/painel-vps && sudo chmod 700 /usr/local/bin/painel-vps`,
-    `echo 'PAINEL_VPS_URL=${medidor}' | sudo tee /etc/painel-vps.env > /dev/null && sudo chmod 600 /etc/painel-vps.env`,
-    `printf '%s\n' '*/5 * * * * root /usr/bin/python3 /usr/local/bin/painel-vps > /dev/null 2>&1' '20 6 * * * root /usr/bin/python3 /usr/local/bin/painel-vps bancos > /dev/null 2>&1' | sudo tee /etc/cron.d/painel-vps > /dev/null`,
-    `sudo /usr/bin/python3 /usr/local/bin/painel-vps && echo "Medidor ligado"`,
-  ].join("\n");
   const sub = [v?.provedor, v?.plano, v?.regiao].filter(Boolean).join(" · ");
 
   return (
@@ -526,6 +497,9 @@ export default async function PaginaVps() {
         acao={
           <div className="flex flex-wrap gap-2">
             <EditarVps v={v} />
+            <Link href="/painel/vps/instalar" className={botaoSecundario}>
+              <Wrench className="size-4" aria-hidden /> Instalação
+            </Link>
             <a href={COOLIFY} target="_blank" rel="noopener noreferrer" className={botaoSecundario}>
               <LogoProjeto logo="si:coolify" nome="Coolify" tamanho={18} /> Coolify
             </a>
@@ -614,7 +588,7 @@ export default async function PaginaVps() {
           ) : (
             <Vazio>Nada rodando no Docker.</Vazio>
           )}
-          {coolifyLigado() ? <AvisoControle /> : <ComoControlar />}
+          {coolifyLigado() && <AvisoControle />}
         </section>
       )}
 
@@ -649,66 +623,6 @@ export default async function PaginaVps() {
       </section>
 
       <AvisosVps />
-
-      <details className="pn-sanfona rounded-2xl border border-borda bg-superficie/80 px-5 py-4 text-sm" open={!l}>
-        <summary className="cursor-pointer font-medium text-texto">Como ligar o medidor</summary>
-        <div className="mt-3 space-y-3 text-suave">
-          <p>
-            O medidor é um programa pequeno que roda na VPS a cada 5 minutos e manda para cá o uso, o que está rodando e as proteções. Ele só
-            lê: não muda nada na VPS e não manda senhas nem arquivos.{" "}
-            <a href="/vps/medidor.py" target="_blank" className="text-violet-300 underline-offset-4 hover:underline">
-              Ver o código dele
-            </a>
-            .
-          </p>
-          <ol className="list-decimal space-y-2 pl-5">
-            <li>Entre no terminal da VPS (Hostinger, Terminal, ou SSH pelo PowerShell).</li>
-            <li>
-              Cole tudo isto de uma vez e aperte Enter. Tem uma senha dentro: não mande para ninguém.
-              <code className="mt-1 block select-all whitespace-pre-wrap break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">
-                {comando}
-              </code>
-            </li>
-            <li>Se aparecer “Medidor ligado”, recarregue esta página.</li>
-          </ol>
-          <p className="text-xs text-apagado">
-            Para desligar: <code className="font-mono">sudo rm /etc/cron.d/painel-vps /etc/painel-vps.env /usr/local/bin/painel-vps</code>
-          </p>
-        </div>
-      </details>
-
-      <details className="pn-sanfona mt-3 rounded-2xl border border-borda bg-superficie/80 px-5 py-4 text-sm" open={!!d && !d.bancos?.length}>
-        <summary className="cursor-pointer font-medium text-texto">Como guardar os bancos</summary>
-        <div className="mt-3 space-y-3 text-suave">
-          <p>
-            Todo dia às 3h20 o medidor faz uma cópia de cada banco que você cadastrar e guarda as 7 últimas na própria VPS. Assim o banco
-            fica guardado fora do Supabase e do Neon. Os endereços dos bancos ficam só na VPS, num arquivo que só o root lê.
-          </p>
-          <ol className="list-decimal space-y-2 pl-5">
-            <li>Antes, rode de novo o comando de “Como ligar o medidor”, para ele ficar na versão nova.</li>
-            <li>
-              Para cada banco, rode o comando abaixo trocando <code className="font-mono text-texto">NOME</code> por um nome curto (por exemplo{" "}
-              <code className="font-mono text-texto">lifelyst</code> ou <code className="font-mono text-texto">painel</code>). Ele pede o
-              endereço do banco: cole e aperte Enter. O endereço não aparece na tela.
-              <code className="mt-1 block select-all whitespace-pre-wrap break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">
-                sudo python3 /usr/local/bin/painel-vps banco-novo NOME
-              </code>
-            </li>
-            <li>
-              Para fazer a primeira cópia agora e ver se deu certo:
-              <code className="mt-1 block select-all whitespace-pre-wrap break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">
-                sudo python3 /usr/local/bin/painel-vps bancos
-              </code>
-              Na primeira vez ele baixa o programa do Postgres, então demora um pouco. Depois de uns 5 minutos o resultado aparece aqui em
-              Backups.
-            </li>
-          </ol>
-          <p className="text-xs text-apagado">
-            Para parar o backup de um banco: <code className="font-mono">sudo python3 /usr/local/bin/painel-vps banco-tirar NOME</code>. As
-            cópias ficam em <code className="font-mono">/var/backups/painel-bancos</code>.
-          </p>
-        </div>
-      </details>
     </>
   );
 }

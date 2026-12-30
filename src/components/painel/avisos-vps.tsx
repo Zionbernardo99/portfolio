@@ -3,12 +3,11 @@ import { verAvisos } from "@/app/painel/acoes";
 import { Enviar } from "@/components/painel/cliente";
 import { LogoProjeto } from "@/components/painel/logo";
 import { botaoPequeno, Cartao, Estado, quando } from "@/components/painel/ui";
-import { chaveAvisos, comoMostrar, listarAvisos, type Aviso } from "@/painel/avisos";
-import { config } from "@/painel/config";
+import { comoMostrar, listarAvisos, type Aviso } from "@/painel/avisos";
 
 const COOLIFY = "https://coolify.zionbernardo.tech";
 
-/** Os avisos mais recentes da VPS (Coolify), com o endereço para ligar o webhook. */
+/** Os avisos mais recentes da VPS (Coolify). O endereço do webhook fica em Instalação. */
 export async function AvisosVps() {
   let avisos: Aviso[] = [];
   let erro = false;
@@ -18,7 +17,6 @@ export async function AvisosVps() {
     erro = true;
   }
   const novos = avisos.filter((a) => !a.visto_em).length;
-  const endereco = `${config.url}/api/painel/avisos?chave=${chaveAvisos()}`;
 
   return (
     <section id="vps" className="mb-8 scroll-mt-20">
@@ -43,7 +41,7 @@ export async function AvisosVps() {
           <p className="px-5 py-4 text-sm text-suave">Não deu para ler os avisos agora.</p>
         ) : avisos.length === 0 ? (
           <p className="px-5 py-4 text-sm text-suave">
-            Nenhum aviso ainda. Quando o Coolify avisar de um deploy, um app parado ou o disco cheio, aparece aqui.
+            Nenhum aviso ainda. Quando o Coolify avisar de um deploy, um app parado ou o disco cheio, aparece aqui. Para ligar, veja Instalação.
           </p>
         ) : (
           <ul className="divide-y divide-borda">
@@ -71,22 +69,6 @@ export async function AvisosVps() {
           </ul>
         )}
 
-        <details className="border-t border-borda px-5 py-3 text-sm">
-          <summary className="cursor-pointer text-suave hover:text-texto">Como ligar no Coolify</summary>
-          <ol className="mt-3 list-decimal space-y-2 pl-5 text-suave">
-            <li>
-              No Coolify, abra <span className="text-texto">Notifications</span> e depois <span className="text-texto">Webhook</span>.
-            </li>
-            <li>
-              Em <span className="text-texto">Webhook URL</span>, cole este endereço. Ele tem uma senha dentro: não mande para ninguém.
-              <code className="mt-1 block select-all break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">{endereco}</code>
-            </li>
-            <li>
-              Ligue <span className="text-texto">Enabled</span>, salve e clique em <span className="text-texto">Send Test</span>. O aviso de teste aparece aqui.
-            </li>
-            <li>Marque os avisos que quer receber.</li>
-          </ol>
-        </details>
       </Cartao>
     </section>
   );
