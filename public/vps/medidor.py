@@ -36,7 +36,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSAO = 3
+VERSAO = 4
 ARQUIVO_ENDERECO = "/etc/painel-vps.env"
 ARQUIVO_SITES = "/var/cache/painel-vps-sites.json"
 ARQUIVO_BANCOS = "/etc/painel-bancos.env"
@@ -386,6 +386,9 @@ def ambiente_pg(url):
     for chave, valor in urllib.parse.parse_qsl(p.query):
         if chave in PARAMETROS_PG:
             pg[PARAMETROS_PG[chave]] = valor
+    if pg["PGSSLMODE"] in ("verify-ca", "verify-full"):
+        # Confere o certificado com as autoridades que o próprio sistema já conhece.
+        pg["PGSSLROOTCERT"] = "system"
     return pg
 
 
