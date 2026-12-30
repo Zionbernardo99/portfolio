@@ -92,7 +92,7 @@ export function estiloMarca(cores: string[]): CSSProperties {
 }
 
 export function seguirMouse(e: PointerEvent<HTMLElement>) {
-  if (e.pointerType !== "mouse") return;
+  if (e.pointerType === "touch") return;
   const el = e.currentTarget;
   const r = el.getBoundingClientRect();
   el.style.setProperty("--pn-x", `${e.clientX - r.left}px`);
