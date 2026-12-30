@@ -897,3 +897,10 @@
   .pn-toast { animation-name: pn-aparecer; }
   .pn-toast[data-saindo] { translate: none; }
 }
+
+/* ── Grupos de apps da VPS (recolhíveis) ─────────────────────────────── */
+.pn-grupo-app[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+:root[data-mouse] {
+  .pn-grupo-app > summary:hover { background: rgb(255 255 255 / 0.025); }
+  .pn-grupo-app:hover { border-color: rgb(255 255 255 / 0.14); }
+}

@@ -1,12 +1,14 @@
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Globe } from "lucide-react";
 import { atualizarServicos } from "@/app/painel/acoes";
 import { AvisoChave } from "@/components/painel/aviso-chave";
 import { Enviar } from "@/components/painel/cliente";
 import { LogoServico, nomeDoServico } from "@/components/painel/logo";
 import { ProjetoDoRecurso, type Ligacao, type ProjetoCurto } from "@/components/painel/recurso";
+import { ListaSites, type LinhaSite } from "@/components/painel/sites";
 import { botaoSecundario, Cartao, Estado, quando, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos, listarVinculos } from "@/painel/dados";
 import { lerTudo, type Leitura, type Recurso } from "@/painel/servicos";
+import { ultimaLeitura } from "@/painel/vps";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +21,12 @@ const descricao = {
 } as const;
 
 export default async function Infraestrutura() {
-  const [tudo, vinculos, projetos] = await Promise.all([lerTudo(), listarVinculos(), listarProjetos({ incluirArquivados: true })]);
+  const [tudo, vinculos, projetos, vps] = await Promise.all([lerTudo(), listarVinculos(), listarProjetos({ incluirArquivados: true }), ultimaLeitura()]);
+  // Os mesmos sites que o medidor da VPS confere (sitesParaMedir).
+  const medidos = vps?.dados.sites;
+  const sites: LinhaSite[] = projetos
+    .filter((p) => p.site_url?.startsWith("https://") && p.tipo !== "trabalho" && p.situacao !== "arquivado")
+    .map((p) => ({ url: p.site_url!, nome: p.nome, logo: p.logo, slug: p.slug, site: medidos?.find((m) => m.url === p.site_url) }));
   const lista: ProjetoCurto[] = projetos.map((p) => ({ slug: p.slug, nome: p.nome, logo: p.logo }));
   const porRepo = new Map(
     vinculos.filter((v) => v.provedor === "github").map((v) => [v.recurso_id.toLowerCase(), v]),
@@ -63,6 +70,23 @@ export default async function Infraestrutura() {
           </a>
         ))}
       </div>
+
+      <section id="sites" className="mb-8 scroll-mt-20">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="grid size-[30px] place-items-center rounded-lg bg-white/[0.06]">
+            <Globe className="size-4 text-suave" aria-hidden />
+          </span>
+          <h2 className="font-display text-lg font-semibold">Sites dos projetos</h2>
+          <span className="text-sm text-apagado">se cada site está no ar, conferido pela VPS a cada 5 minutos</span>
+        </div>
+        {!sites.length ? (
+          <Vazio>Nenhum projeto com site ainda.</Vazio>
+        ) : medidos === undefined || medidos === null ? (
+          <Vazio>Aparece quando o medidor da VPS estiver ligado.</Vazio>
+        ) : (
+          <ListaSites linhas={sites} />
+        )}
+      </section>
 
       <div className="space-y-6">
         {leituras.map(([prov, l]) => (

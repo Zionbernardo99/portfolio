@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CircleAlert, CircleCheck, CircleHelp, Database, Globe, Wrench } from "lucide-react";
+import { ArrowUpRight, ChevronDown, CircleAlert, CircleCheck, CircleHelp, Database, Globe, Wrench } from "lucide-react";
 import { pagueiVps } from "@/app/painel/acoes";
 import { AvisosVps } from "@/components/painel/avisos-vps";
 import { Confirmar } from "@/components/painel/cliente";
@@ -9,6 +9,7 @@ import { LogoProjeto } from "@/components/painel/logo";
 import { Markdown } from "@/components/painel/markdown";
 import { AvisoControle, ControleApp } from "@/components/painel/controle-app";
 import { Medidor } from "@/components/painel/medidor";
+import { ListaSites, type LinhaSite } from "@/components/painel/sites";
 import { EditarVps } from "@/components/painel/vps";
 import { GraficoVps } from "@/components/painel/vps-grafico";
 import { botaoPequeno, botaoSecundario, Cartao, dataCurta, Estado, quando, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
@@ -18,15 +19,14 @@ import type { Tom } from "@/painel/servicos";
 import {
   alertasVps,
   BACKUP_VELHO,
+  containerDoApp,
   desligadoDeProposito,
   diasAte,
   erroBanco,
   FAIXAS,
   historico,
-  hostDe,
   lerVps,
   semNoticia,
-  situacaoSite,
   ultimaLeitura,
   type Alerta,
   type App,
@@ -214,27 +214,43 @@ function Apps({
         const p = projetos.find((x) => x.slug === g.chave);
         const nome = g.chave === "coolify" ? "Coolify (o próprio sistema)" : p?.nome ?? (g.chave || "Sem projeto");
         const logo = g.chave === "coolify" ? "si:coolify" : p?.logo;
+        // O próprio Coolify não aparece no menu: desligar ele derruba tudo.
+        const linhas = g.itens.map((a) => {
+          const r = g.chave === "coolify" ? null : recursoDoContainer(a.container, recursos);
+          return { a, r, e: estadoApp(a, r, desligados) };
+        });
+        const problemas = linhas.filter((x) => x.e.tom === "erro" || x.e.tom === "alerta").length;
         return (
           <li key={g.chave}>
-            <Cartao className="p-0!">
-              <div className="flex flex-wrap items-center gap-3 border-b border-borda px-5 py-3">
+            <details className="pn-sanfona pn-grupo-app rounded-2xl border border-borda bg-superficie/80" open={problemas > 0}>
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-2xl px-5 py-3 outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60 [&::-webkit-details-marker]:hidden">
                 <LogoProjeto logo={logo} nome={nome} tamanho={28} />
-                {p ? (
-                  <Link href={`/painel/projetos/${p.slug}`} className="font-display font-semibold text-texto hover:underline">
-                    {nome}
-                  </Link>
-                ) : (
-                  <span className="font-display font-semibold text-texto">{nome}</span>
-                )}
-                <span className="ml-auto font-mono text-xs tabular-nums text-suave">
-                  {tamanho(g.ram)} · {pct(g.cpu)} do processador
+                <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="font-display font-semibold text-texto">{nome}</span>
+                    {p && (
+                      <Link
+                        href={`/painel/projetos/${p.slug}`}
+                        className="pn-icone -mx-1.5 grid size-7 place-items-center rounded-lg text-apagado hover:bg-white/[0.07] hover:text-texto"
+                        aria-label={`Abrir ${nome}`}
+                      >
+                        <ArrowUpRight className="size-3.5" />
+                      </Link>
+                    )}
+                    {problemas > 0 ? (
+                      <Estado tom="erro">{problemas === 1 ? "1 com problema" : `${problemas} com problema`}</Estado>
+                    ) : (
+                      <span className="text-xs text-apagado">{g.itens.length === 1 ? "1 app" : `${g.itens.length} apps`}</span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block font-mono text-xs tabular-nums text-suave sm:mt-0 sm:ml-auto sm:shrink-0">
+                    {tamanho(g.ram)} · {pct(g.cpu)} <span className="hidden sm:inline">do processador</span>
+                  </span>
                 </span>
-              </div>
-              <ul className="divide-y divide-borda">
-                {g.itens.map((a) => {
-                  // O próprio Coolify não aparece no menu: desligar ele derruba tudo.
-                  const r = g.chave === "coolify" ? null : recursoDoContainer(a.container, recursos);
-                  const e = estadoApp(a, r, desligados);
+                <ChevronDown aria-hidden className="pn-seta-sanfona size-4 shrink-0 text-suave" />
+              </summary>
+              <ul className="divide-y divide-borda border-t border-borda">
+                {linhas.map(({ a, r, e }) => {
                   const parte = ramTotal > 0 ? a.ram / ramTotal : 0;
                   return (
                     <li
@@ -256,7 +272,7 @@ function Apps({
                   );
                 })}
               </ul>
-            </Cartao>
+            </details>
           </li>
         );
       })}
@@ -354,49 +370,28 @@ function Atencao({ alertas }: { alertas: Alerta[] }) {
   );
 }
 
-// ─── Sites dos projetos ────────────────────────────────────────────────────
+// ─── Sites na VPS ──────────────────────────────────────────────────────────
 
-function Sites({ sites, projetos }: { sites: Site[] | null | undefined; projetos: (ProjetoCurto & { site_url: string })[] }) {
-  if (sites === undefined || sites === null) {
-    return <Vazio>Aparece quando o medidor estiver na versão nova. Rode de novo o comando de Instalação, em “Ligar o medidor”.</Vazio>;
-  }
-  if (!sites.length) {
-    return <Vazio>Nenhum projeto com site ainda, ou a primeira conferência ainda não rodou (leva até 5 minutos).</Vazio>;
-  }
-  return (
-    <Cartao className="p-0!">
-      <ul className="divide-y divide-borda">
-        {sites.map((s) => {
-          const p = projetos.find((x) => x.site_url === s.url);
-          const e = situacaoSite(s);
-          return (
-            <li key={s.url} className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5 px-5 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
-              <LogoProjeto logo={p?.logo} nome={p?.nome ?? hostDe(s.url)} tamanho={28} />
-              <span className="min-w-0">
-                {p ? (
-                  <Link href={`/painel/projetos/${p.slug}`} className="block truncate text-sm font-medium text-texto hover:underline">
-                    {p.nome}
-                  </Link>
-                ) : (
-                  <span className="block truncate text-sm font-medium text-texto">{hostDe(s.url)}</span>
-                )}
-                <a href={s.url} target="_blank" rel="noopener noreferrer" className="block truncate text-xs text-apagado hover:underline">
-                  {hostDe(s.url)}
-                </a>
-                {e.motivo && <span className={`block text-xs ${e.tom === "erro" ? "text-rose-300" : "text-amber-300"}`}>{e.motivo}</span>}
-              </span>
-              {e.tom === "ok" && typeof s.ms === "number" && (
-                <span className="hidden font-mono text-xs tabular-nums text-suave sm:inline">{s.ms.toLocaleString("pt-BR")} ms</span>
-              )}
-              <span className="col-start-2 sm:col-start-auto">
-                <Estado tom={e.tom}>{e.texto}</Estado>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </Cartao>
-  );
+/** Os endereços que os apps da VPS atendem, como o Coolify diz, com o que o medidor viu. */
+function SitesVps({
+  coolify,
+  apps,
+  medidos,
+  projetos,
+}: {
+  coolify: Awaited<ReturnType<typeof recursosCoolify>>;
+  apps: App[];
+  medidos: Site[] | null | undefined;
+  projetos: ProjetoCurto[];
+}) {
+  if (!coolify) return <Vazio>Aparece quando a chave do Coolify estiver na Vercel.</Vazio>;
+  if (coolify.erro !== undefined) return <Vazio>Não deu para ler os sites no Coolify agora.</Vazio>;
+  const linhas: LinhaSite[] = coolify.lista.flatMap((r) => {
+    const p = projetos.find((x) => x.slug === apps.find((a) => containerDoApp(a.container, r.uuid))?.projeto);
+    return r.sites.map((url) => ({ url, nome: r.nome, logo: p?.logo, slug: p?.slug, site: medidos?.find((m) => m.url.replace(/\/+$/, "") === url) }));
+  });
+  if (!linhas.length) return <Vazio>Nenhum app da VPS tem endereço no Coolify ainda.</Vazio>;
+  return <ListaSites linhas={linhas} />;
 }
 
 // ─── Backups ───────────────────────────────────────────────────────────────
@@ -559,9 +554,9 @@ export default async function PaginaVps() {
           <div className="min-w-0">
             <Subtitulo>
               <Globe className="mr-1.5 inline size-4 align-[-2px] text-suave" aria-hidden />
-              Sites dos projetos
+              Sites na VPS
             </Subtitulo>
-            <Sites sites={d.sites} projetos={projetos} />
+            <SitesVps coolify={coolify} apps={d.apps ?? []} medidos={d.sites} projetos={projetos} />
           </div>
           <div className="min-w-0">
             <Subtitulo>

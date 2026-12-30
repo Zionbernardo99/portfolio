@@ -46,18 +46,35 @@ export function ControleApp({ uuid, nome, rodando }: { uuid: string; nome: strin
     if (pedido && janela.current && !janela.current.open) janela.current.showModal();
   }, [pedido]);
 
-  function abrir() {
+  /** Abre embaixo do "…" ou, no botão direito, onde o mouse está. */
+  const abrir = useCallback((ponto?: { x: number; y: number }) => {
     const m = menu.current;
     const b = botao.current;
-    if (!m || !b) return;
+    if (!m || !b || b.disabled) return;
+    if (m.matches(":popover-open")) m.hidePopover();
     m.showPopover();
     const r = b.getBoundingClientRect();
-    const embaixo = r.bottom + 6 + m.offsetHeight <= innerHeight - 8;
-    m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
-    m.style.top = `${embaixo ? r.bottom + 6 : Math.max(8, r.top - 6 - m.offsetHeight)}px`;
-    m.style.transformOrigin = `right ${embaixo ? "top" : "bottom"}`;
+    const [x, cima, baixo] = ponto ? [ponto.x + m.offsetWidth, ponto.y, ponto.y] : [r.right, r.top - 6, r.bottom + 6];
+    const embaixo = baixo + m.offsetHeight <= innerHeight - 8;
+    m.style.left = `${Math.max(8, Math.min(x - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
+    m.style.top = `${embaixo ? baixo : Math.max(8, cima - m.offsetHeight)}px`;
+    m.style.transformOrigin = `${ponto ? "left" : "right"} ${embaixo ? "top" : "bottom"}`;
     requestAnimationFrame(() => m.querySelector<HTMLElement>("[role=menuitem]")?.focus());
-  }
+  }, []);
+
+  // Botão direito em qualquer lugar da linha do app abre o mesmo menu.
+  useEffect(() => {
+    const linha = botao.current?.closest("li");
+    if (!linha) return;
+    const direito = (e: MouseEvent) => {
+      if ((e.target as Element).closest("a")) return;
+      e.preventDefault();
+      // Pelo teclado (Shift+F10) não tem posição: abre no "…".
+      abrir(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : undefined);
+    };
+    linha.addEventListener("contextmenu", direito);
+    return () => linha.removeEventListener("contextmenu", direito);
+  }, [abrir]);
 
   function escolher(a: Acao) {
     menu.current?.hidePopover();
@@ -103,7 +120,7 @@ export function ControleApp({ uuid, nome, rodando }: { uuid: string; nome: strin
         aria-expanded={aberto}
         disabled={enviando}
         aria-busy={enviando || undefined}
-        onClick={abrir}
+        onClick={() => abrir()}
         className="pn-icone pn-apertar grid size-8 place-items-center rounded-lg text-suave hover:bg-white/[0.08] hover:text-texto aria-busy:opacity-100"
       >
         {enviando ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" /> : <MoreHorizontal className="size-4" />}

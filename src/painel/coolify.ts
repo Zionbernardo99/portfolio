@@ -23,6 +23,8 @@ export type RecursoCoolify = {
   nome: string;
   /** "running", "exited", "starting"... (a primeira parte do que o Coolify diz). */
   estado: string;
+  /** Os endereços https que o app atende na VPS (o "Domains" dele no Coolify). */
+  sites: string[];
 };
 
 const ROTA: Record<TipoRecurso, string> = { application: "applications", service: "services", database: "databases" };
@@ -55,7 +57,17 @@ async function chamar(caminho: string, metodo: "GET" | "POST" | "DELETE" = "GET"
   throw new ErroCoolify(`O Coolify recusou (erro ${r.status}).`);
 }
 
-type Bruto = { uuid?: unknown; name?: unknown; status?: unknown };
+type Bruto = { uuid?: unknown; name?: unknown; status?: unknown; fqdn?: unknown };
+
+/** "https://a.com,https://b.com/" vira ["https://a.com", "https://b.com"]. */
+function lerSites(fqdn: unknown): string[] {
+  if (typeof fqdn !== "string") return [];
+  const certos = fqdn
+    .split(",")
+    .map((u) => u.trim().replace(/\/+$/, ""))
+    .filter((u) => u.length <= 300 && URL.canParse(u) && new URL(u).protocol === "https:");
+  return [...new Set(certos)].slice(0, 5);
+}
 const lerLista = (tipo: TipoRecurso, lista: unknown): RecursoCoolify[] =>
   (Array.isArray(lista) ? (lista as Bruto[]) : [])
     .filter((x) => typeof x.uuid === "string" && UUID.test(x.uuid))
@@ -64,6 +76,7 @@ const lerLista = (tipo: TipoRecurso, lista: unknown): RecursoCoolify[] =>
       uuid: x.uuid as string,
       nome: typeof x.name === "string" ? x.name.slice(0, 80) : (x.uuid as string),
       estado: typeof x.status === "string" ? x.status.split(/[:(]/)[0] : "",
+      sites: tipo === "application" ? lerSites(x.fqdn) : [],
     }));
 
 /** Tudo o que o Coolify cuida na VPS. Sem chave, volta null. */

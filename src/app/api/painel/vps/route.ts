@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { bancoConfigurado } from "@/painel/config";
 import { iguais } from "@/painel/cripto";
+import { recursosCoolify } from "@/painel/coolify";
 import { chaveMedidor, registrarLeitura, sitesParaMedir } from "@/painel/vps";
 
 export const dynamic = "force-dynamic";
@@ -39,5 +40,8 @@ export async function POST(req: NextRequest) {
     if (e instanceof ZodError) return resposta(400);
     throw e;
   }
-  return NextResponse.json({ sites: await sitesParaMedir() }, { headers: { "Cache-Control": "no-store" } });
+  // Os sites dos projetos e os que os apps da VPS atendem (o Coolify diz quais).
+  const [projetos, coolify] = await Promise.all([sitesParaMedir(), recursosCoolify()]);
+  const sites = [...new Set([...projetos, ...(coolify?.lista ?? []).flatMap((r) => r.sites)])].slice(0, 40);
+  return NextResponse.json({ sites }, { headers: { "Cache-Control": "no-store" } });
 }
