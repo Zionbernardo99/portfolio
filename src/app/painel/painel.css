@@ -274,7 +274,7 @@
     border-color 200ms ease,
     box-shadow 200ms ease;
 }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-cartao:hover {
     translate: 0 -2px;
     box-shadow: 0 12px 30px -16px rgb(139 92 246 / 0.45);
@@ -315,7 +315,7 @@
 .pn-quadro-icone {
   transition: scale 250ms var(--pn-mola), rotate 250ms var(--pn-mola);
 }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-quadro:hover {
     translate: 0 -2px;
     border-color: rgb(var(--pn-cor) / 0.35);
@@ -337,7 +337,7 @@
 .pn-medidor:focus-visible .pn-medidor-marca { opacity: 0.9; scale: 1 1; transition-duration: 250ms; }
 .pn-medidor:focus-visible .pn-medidor-faixas { opacity: 1; transition-duration: 250ms; }
 .pn-medidor:focus-visible .pn-medidor-detalhe { opacity: 0; }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-medidor:hover .pn-medidor-marca { opacity: 0.9; scale: 1 1; transition-duration: 250ms; }
   .pn-medidor:hover .pn-medidor-faixas { opacity: 1; transition-duration: 250ms; }
   .pn-medidor:hover .pn-medidor-detalhe { opacity: 0; }
@@ -370,7 +370,7 @@
     box-shadow 200ms ease,
     scale 150ms var(--pn-saida);
 }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-campo:hover { border-color: rgb(255 255 255 / 0.16); background-color: rgb(255 255 255 / 0.05); }
 }
 .pn-campo:focus-visible,
@@ -494,7 +494,7 @@
   pointer-events: none;
 }
 .pn-botao svg { transition: rotate 300ms var(--pn-mola), translate 250ms var(--pn-mola); }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-botao:hover:not(:disabled) {
     translate: 0 -1px;
     box-shadow: 0 10px 24px -12px rgb(139 92 246 / 0.7);
@@ -511,7 +511,7 @@
 
 /* Secundários e pequenos: a borda acende e o ícone dá um pulinho. */
 .pn-botao-leve svg { transition: rotate 300ms var(--pn-mola), translate 250ms var(--pn-mola), scale 250ms var(--pn-mola); }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-botao-leve:hover:not(:disabled) { border-color: rgb(255 255 255 / 0.18); }
   .pn-botao-leve:hover:not(:disabled) svg { scale: 1.12; }
   .pn-botao-leve:hover:not(:disabled) .lucide-trash-2 { rotate: -10deg; }
@@ -525,7 +525,7 @@
   transition: translate 200ms var(--pn-saida), border-color 200ms ease, background-color 200ms ease;
 }
 .pn-seta-link { transition: translate 250ms var(--pn-mola), color 200ms ease; }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-lugar:has(a:hover) {
     translate: 0 -1px;
     border-color: rgb(255 255 255 / 0.16);
@@ -576,8 +576,8 @@
 .pn-vivo:hover .pn-reticencias,
 .pn-vivo:focus-within .pn-reticencias,
 .pn-reticencias[aria-expanded="true"] { opacity: 1; }
-@media (hover: none) { .pn-reticencias { opacity: 1; } }
-@media (hover: hover) {
+@media (any-hover: none) { .pn-reticencias { opacity: 1; } }
+@media (any-hover: hover) {
   .pn-vivo:hover .pn-cartao {
     translate: 0 -3px;
     border-color: color-mix(in srgb, var(--pn-c1) 45%, transparent);
@@ -624,7 +624,7 @@
 .pn-marca[data-desligado] > summary p { color: var(--color-apagado); }
 .pn-vivo[data-situacao="pausado"] .pn-barra { opacity: 0.6; }
 .pn-cabecalho-projeto[data-desligado] .pn-barra { filter: grayscale(1); opacity: 0.6; }
-@media (hover: hover) {
+@media (any-hover: hover) {
   /* Sem energia: quase não reage ao mouse. */
   .pn-vivo[data-situacao="pausado"]:hover .pn-cartao { translate: 0 -1px; }
   .pn-vivo[data-situacao="pausado"]:hover .pn-vivo-logo,
@@ -782,7 +782,7 @@
 }
 .pn-marca[open] > summary .pn-seta-sanfona,
 .pn-marca:focus-within .pn-seta-sanfona { color: color-mix(in srgb, var(--pn-c1) 60%, white); }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-marca:hover {
     border-color: color-mix(in srgb, var(--pn-c1) 40%, transparent);
     box-shadow:
@@ -868,7 +868,7 @@
 /* ── Faturamento do projeto: a linha acende ao passar o mouse ────────── */
 .pn-fat-linha { transition: background-color 200ms ease; }
 .pn-fat-barra { opacity: 0.75; transition: opacity 200ms ease; }
-@media (hover: hover) {
+@media (any-hover: hover) {
   .pn-fat-linha:hover { background-color: rgb(255 255 255 / 0.035); }
   .pn-fat-linha:hover .pn-fat-barra { opacity: 1; }
 }

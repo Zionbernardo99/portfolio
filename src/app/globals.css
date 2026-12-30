@@ -1,5 +1,16 @@
 @import "tailwindcss";
 
+/* O hover: do Tailwind pergunta se ALGUM ponteiro passa por cima (any-hover),
+   não só o principal. Em notebook com tela de toque o Chrome pode eleger o
+   dedo como ponteiro principal e (hover: hover) dá falso mesmo com mouse. */
+@custom-variant hover {
+  @media (any-hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 @theme {
   --color-fundo: #07070c;
   --color-superficie: #0e0e16;

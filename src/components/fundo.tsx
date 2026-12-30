@@ -20,7 +20,7 @@ export function Fundo() {
   const y = useSpring(my, { stiffness: 120, damping: 30 });
 
   useEffect(() => {
-    if (!window.matchMedia("(pointer: fine)").matches) return;
+    if (!window.matchMedia("(any-hover: hover)").matches) return;
     const mover = (e: PointerEvent) => {
       mx.set(e.clientX);
       my.set(e.clientY);
