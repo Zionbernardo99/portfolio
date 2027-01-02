@@ -938,3 +938,18 @@
   .pn-fat-numero { transition: none; }
   :root[data-mouse] .pn-fat-numero:hover { translate: none; }
 }
+
+/* ── Busca rápida ────────────────────────────────────────────────────── */
+.pn-busca-item { transition: background-color 120ms ease-out; }
+.pn-busca-mini > * { width: 14px !important; height: 14px !important; border-radius: 4px; }
+.pn-busca-mini { display: inline-flex; }
+mark { color: inherit; }
+/* Item aberto pela busca pisca uma vez. */
+@keyframes pn-achado {
+  0%, 40% { box-shadow: 0 0 0 2px rgb(167 139 250 / 0.55); background-color: rgb(167 139 250 / 0.08); }
+  100% { box-shadow: 0 0 0 2px rgb(167 139 250 / 0); background-color: transparent; }
+}
+[data-achado] { animation: pn-achado 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  [data-achado] { animation: none; box-shadow: 0 0 0 2px rgb(167 139 250 / 0.55); }
+}

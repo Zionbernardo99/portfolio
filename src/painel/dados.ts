@@ -607,3 +607,77 @@ export async function salvarResumo(texto: string, semanaData: string | null | un
 export async function projetosDoPortfolio() {
   return sql()<Projeto[]>`select * from projetos where portfolio order by portfolio_ordem, nome`;
 }
+
+// ─── Busca rápida (Ctrl + K) ───────────────────────────────────────────────
+
+export type ItemBusca = {
+  tipo: "projeto" | "tarefa" | "ideia";
+  titulo: string;
+  /** Texto menor embaixo do título (situação, projeto). */
+  sub: string;
+  href: string;
+  /** Slug do projeto, para mostrar o logo dele. */
+  projeto: string | null;
+  /** Número da tarefa ou da ideia. */
+  numero: number | null;
+  /** Aberta (tarefa a fazer, ideia nova): aparece antes das fechadas. */
+  aberta: boolean;
+};
+
+/** Tudo que a busca procura, já pronto para mostrar. Só títulos e situação. */
+export async function indiceBusca(): Promise<ItemBusca[]> {
+  const s = sql();
+  const [projetos, tarefas, ideias] = await Promise.all([
+    s<{ slug: string; nome: string; situacao: Projeto["situacao"]; tipo: Projeto["tipo"]; cliente: string }[]>`
+      select slug, nome, situacao, tipo, cliente from projetos
+      order by situacao = 'arquivado', atualizado_em desc`,
+    s<{ numero: number; titulo: string; situacao: Tarefa["situacao"]; slug: string | null; nome: string | null }[]>`
+      select t.numero::int as numero, t.titulo, t.situacao, p.slug, p.nome
+      from tarefas t left join projetos p on p.id = t.projeto_id
+      where t.situacao <> 'cancelada' and (p.id is null or p.situacao <> 'arquivado')
+      order by t.situacao in ('feita'), coalesce(t.feita_em, t.criado_em) desc
+      limit 800`,
+    s<{ numero: number; titulo: string; situacao: Ideia["situacao"]; slug: string | null }[]>`
+      select i.numero::int as numero, i.titulo, i.situacao, p.slug
+      from ideias i left join projetos p on p.id = i.projeto_id
+      where i.situacao <> 'descartada'
+      order by i.criado_em desc
+      limit 300`,
+  ]);
+  return [
+    ...projetos.map((p) => ({
+      tipo: "projeto" as const,
+      titulo: p.nome,
+      sub: [rotulos.situacao[p.situacao], p.cliente || rotulos.tipo[p.tipo]].join(" · "),
+      href: `/painel/projetos/${p.slug}`,
+      projeto: p.slug,
+      numero: null,
+      aberta: p.situacao !== "arquivado",
+    })),
+    ...tarefas.map((t) => ({
+      tipo: "tarefa" as const,
+      titulo: t.titulo,
+      sub: [rotulos.tarefa[t.situacao], t.nome ?? "Geral"].join(" · "),
+      href: t.slug
+        ? `/painel/projetos/${t.slug}#tarefa-${t.numero}`
+        : `/painel/pendencias${t.situacao === "feita" ? "?ver=concluidas" : ""}#tarefa-${t.numero}`,
+      projeto: t.slug,
+      numero: t.numero,
+      aberta: t.situacao === "a_fazer" || t.situacao === "fazendo",
+    })),
+    ...ideias.map((i) => ({
+      tipo: "ideia" as const,
+      titulo: i.titulo,
+      sub: rotulos.ideia[i.situacao],
+      href: `/painel/ideias#ideia-${i.numero}`,
+      projeto: i.slug,
+      numero: i.numero,
+      aberta: i.situacao === "nova" || i.situacao === "pensando",
+    })),
+  ];
+}
+
+/** Só o necessário para desenhar o logo de cada projeto. */
+export async function logosProjetos() {
+  return sql()<{ slug: string; nome: string; logo: string }[]>`select slug, nome, logo from projetos`;
+}

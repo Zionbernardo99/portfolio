@@ -22,7 +22,7 @@ export default async function Ideias() {
   const outras = ideias.filter((i) => !abertas.includes(i));
 
   const Item = ({ i }: { i: (typeof ideias)[number] }) => (
-    <li className="pn-linha flex flex-wrap items-start gap-3 rounded-xl border border-borda bg-white/[0.02] p-4">
+    <li id={`ideia-${i.numero}`} className="pn-linha flex scroll-mt-24 flex-wrap items-start gap-3 rounded-xl border border-borda bg-white/[0.02] p-4">
       <div className="min-w-0 flex-1">
         <p className="text-texto">
           <span className="mr-1.5 font-mono text-xs text-apagado">#{i.numero}</span>

@@ -36,7 +36,8 @@ export function LinhaTarefa({ t, mostrarProjeto = false }: { t: Tarefa; mostrarP
   const nova = recente(t.feita_em ?? t.criado_em);
   return (
     <li
-      className="pn-linha group relative rounded-xl border border-transparent px-2 py-2.5 hover:border-borda hover:bg-white/[0.02]"
+      id={`tarefa-${t.numero}`}
+      className="pn-linha group relative scroll-mt-24 rounded-xl border border-transparent px-2 py-2.5 hover:border-borda hover:bg-white/[0.02]"
       data-nova={nova ? "" : undefined}
     >
       <div className="flex items-start gap-3">

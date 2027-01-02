@@ -410,6 +410,13 @@ export async function verAvisos() {
   revalidatePath("/painel", "layout");
 }
 
+// ─── Busca rápida ──────────────────────────────────────────────────────────
+
+export async function indiceBusca() {
+  await exigirDono();
+  return dados.indiceBusca();
+}
+
 // ─── VPS ───────────────────────────────────────────────────────────────────
 
 export async function salvarVps(_: Estado, f: FormData): Promise<Estado> {

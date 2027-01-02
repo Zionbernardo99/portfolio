@@ -4,6 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Menu, X } from "lucide-react";
+import { BotaoBusca } from "./busca";
 
 export type ItemMenu = { href: string; texto: string; icone: ReactNode; numero?: number };
 
@@ -114,6 +115,7 @@ export function Navegacao({ itens, rodape }: { itens: ItemMenu[]; rodape: ReactN
         <Link href="/painel" className="mb-6 px-3 font-display text-lg font-semibold">
           <Marca />
         </Link>
+        <BotaoBusca />
         <Itens itens={itens} />
         <div className="mt-auto">{rodape}</div>
       </aside>
@@ -122,6 +124,8 @@ export function Navegacao({ itens, rodape }: { itens: ItemMenu[]; rodape: ReactN
         <Link href="/painel" className="font-display font-semibold">
           <Marca />
         </Link>
+        <div className="flex items-center gap-2">
+        <BotaoBusca compacto />
         <button
           type="button"
           onClick={() => setAberto(true)}
@@ -131,6 +135,7 @@ export function Navegacao({ itens, rodape }: { itens: ItemMenu[]; rodape: ReactN
         >
           <Menu className="size-4" />
         </button>
+        </div>
       </header>
 
       <div

@@ -1,8 +1,9 @@
 import { CalendarRange, FolderKanban, HardDrive, LayoutDashboard, Lightbulb, ListTodo, LogOut, Server, Wallet } from "lucide-react";
-import { LogoServico } from "@/components/painel/logo";
+import { LogoProjeto, LogoServico } from "@/components/painel/logo";
+import { Busca } from "@/components/painel/busca";
 import { Navegacao, type ItemMenu } from "@/components/painel/navegacao";
 import { iconeMarca } from "@/lib/icones";
-import { numerosGerais } from "@/painel/dados";
+import { logosProjetos, numerosGerais } from "@/painel/dados";
 import { exigirDono } from "@/painel/sessao";
 
 function Claude() {
@@ -16,7 +17,9 @@ function Claude() {
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const sessao = await exigirDono();
-  const n = await numerosGerais();
+  const [n, projetos] = await Promise.all([numerosGerais(), logosProjetos()]);
+  // Logo de cada projeto para a busca rápida (a busca roda no navegador).
+  const logos = Object.fromEntries(projetos.map((p) => [p.slug, <LogoProjeto key={p.slug} logo={p.logo} nome={p.nome} tamanho={24} />]));
   const itens: ItemMenu[] = [
     { href: "/painel", texto: "Visão geral", icone: <LayoutDashboard className="size-4" /> },
     { href: "/painel/projetos", texto: "Projetos", icone: <FolderKanban className="size-4" /> },
@@ -46,6 +49,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   return (
     <div className="lg:flex">
       <Navegacao itens={itens} rodape={rodape} />
+      <Busca logos={logos} />
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 lg:py-10">
         <div className="pn-conteudo mx-auto max-w-6xl">{children}</div>
       </main>
