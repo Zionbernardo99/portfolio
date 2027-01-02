@@ -36,7 +36,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSAO = 4
+VERSAO = 5
 ARQUIVO_ENDERECO = "/etc/painel-vps.env"
 ARQUIVO_SITES = "/var/cache/painel-vps-sites.json"
 ARQUIVO_BANCOS = "/etc/painel-bancos.env"
@@ -278,7 +278,20 @@ def checar(url):
         status = e.code
     except Exception as e:  # noqa: BLE001
         erro = motivo(e)
-    return {"url": url, "status": status, "ms": round((time.monotonic() - inicio) * 1000), "erro": erro}
+    ms = round((time.monotonic() - inicio) * 1000)
+    return {"url": url, "status": status, "ms": ms, "erro": erro, "validade": tentar(lambda: validade(url))}
+
+
+def validade(url):
+    """Quando o certificado do https vence (segundos desde 1970)."""
+    host = urllib.parse.urlsplit(url).hostname
+    if not host:
+        return None
+    contexto = ssl.create_default_context()
+    with socket.create_connection((host, 443), timeout=10) as bruto:
+        with contexto.wrap_socket(bruto, server_hostname=host) as seguro:
+            fim = seguro.getpeercert().get("notAfter")
+    return int(ssl.cert_time_to_seconds(fim)) if fim else None
 
 
 def sites():

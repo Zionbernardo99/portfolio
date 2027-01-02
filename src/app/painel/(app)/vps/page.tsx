@@ -28,6 +28,8 @@ import {
   lerVps,
   semNoticia,
   ultimaLeitura,
+  historicoSites,
+  semBarra,
   type Alerta,
   type App,
   type Leitura,
@@ -378,17 +380,26 @@ function SitesVps({
   apps,
   medidos,
   projetos,
+  historico,
 }: {
   coolify: Awaited<ReturnType<typeof recursosCoolify>>;
   apps: App[];
   medidos: Site[] | null | undefined;
   projetos: ProjetoCurto[];
+  historico: Awaited<ReturnType<typeof historicoSites>>;
 }) {
   if (!coolify) return <Vazio>Aparece quando a chave do Coolify estiver na Vercel.</Vazio>;
   if (coolify.erro !== undefined) return <Vazio>Não deu para ler os sites no Coolify agora.</Vazio>;
   const linhas: LinhaSite[] = coolify.lista.flatMap((r) => {
     const p = projetos.find((x) => x.slug === apps.find((a) => containerDoApp(a.container, r.uuid))?.projeto);
-    return r.sites.map((url) => ({ url, nome: r.nome, logo: p?.logo, slug: p?.slug, site: medidos?.find((m) => m.url.replace(/\/+$/, "") === url) }));
+    return r.sites.map((url) => ({
+      url,
+      nome: r.nome,
+      logo: p?.logo,
+      slug: p?.slug,
+      site: medidos?.find((m) => semBarra(m.url) === url),
+      historico: historico.get(semBarra(url)),
+    }));
   });
   if (!linhas.length) return <Vazio>Nenhum app da VPS tem endereço no Coolify ainda.</Vazio>;
   return <ListaSites linhas={linhas} />;
@@ -471,12 +482,13 @@ function Backups({ d }: { d: Leitura }) {
 // ─── Página ────────────────────────────────────────────────────────────────
 
 export default async function PaginaVps() {
-  const [v, l, pontos, projetos, coolify] = await Promise.all([
+  const [v, l, pontos, projetos, coolify, sitesHistorico] = await Promise.all([
     lerVps(),
     ultimaLeitura(),
     historico(),
     listarProjetos({ incluirArquivados: true }),
     recursosCoolify(),
+    historicoSites(),
   ]);
   const d = l?.dados;
   const ram = d?.ram;
@@ -556,7 +568,7 @@ export default async function PaginaVps() {
               <Globe className="mr-1.5 inline size-4 align-[-2px] text-suave" aria-hidden />
               Sites na VPS
             </Subtitulo>
-            <SitesVps coolify={coolify} apps={d.apps ?? []} medidos={d.sites} projetos={projetos} />
+            <SitesVps coolify={coolify} apps={d.apps ?? []} medidos={d.sites} projetos={projetos} historico={sitesHistorico} />
           </div>
           <div className="min-w-0">
             <Subtitulo>

@@ -974,3 +974,11 @@ mark { color: inherit; }
 :root[data-mouse] .pn-venc:hover { background: rgb(255 255 255 / 0.04); }
 .pn-venc:focus-visible { outline: 2px solid rgb(167 139 250 / 0.5); outline-offset: -2px; }
 .pn-rolar-venc { scrollbar-width: thin; }
+
+/* ── Histórico dos sites: uma barrinha por dia ───────────────────────── */
+.pn-dia { background: rgb(255 255 255 / 0.08); transition: scale 150ms var(--pn-saida); transform-origin: bottom; }
+.pn-dia[data-tom="ok"] { background: rgb(52 211 153 / 0.75); }
+.pn-dia[data-tom="alerta"] { background: rgb(252 211 77 / 0.85); }
+.pn-dia[data-tom="erro"] { background: rgb(251 113 133 / 0.9); }
+:root[data-mouse] .pn-dia:hover { scale: 1 1.25; }
+@media (prefers-reduced-motion: reduce) { :root[data-mouse] .pn-dia:hover { scale: none; } }

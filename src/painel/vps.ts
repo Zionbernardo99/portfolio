@@ -102,6 +102,8 @@ export const esquemaLeitura = z.object({
         status: z.number().int().min(100).max(599).nullable().optional(),
         ms: inteiro.nullable().optional(),
         erro: txt(60),
+        /** Quando o certificado do https vence (segundos desde 1970). Medidor 5 em diante. */
+        validade: inteiro.nullable().optional(),
       }),
     )
     .max(40)
@@ -137,7 +139,82 @@ export async function registrarLeitura(corpo: unknown) {
   if (recente) return false;
   await s`insert into vps_leituras (dados) values (${s.json(leitura as never)})`;
   await s`delete from vps_leituras where recebido_em < now() - interval '8 days'`;
+  await somarSites(leitura.sites ?? []);
   return true;
+}
+
+/** Soma a conferência de cada site no resumo do dia (histórico de 90 dias). */
+async function somarSites(sites: Site[]) {
+  if (!sites.length) return;
+  const s = sql();
+  const linhas = sites.map((x) => {
+    const ok = situacaoSite(x).tom === "ok";
+    const ms = ok && typeof x.ms === "number" ? x.ms : null;
+    return { url: x.url, no_ar: ok ? 1 : 0, ms_soma: ms ?? 0, ms_n: ms === null ? 0 : 1 };
+  });
+  await s`
+    insert into site_dias (url, dia, checagens, no_ar, ms_soma, ms_n)
+    select x.url, (now() at time zone 'America/Sao_Paulo')::date, 1, x.no_ar, x.ms_soma, x.ms_n
+    from jsonb_to_recordset(${s.json(linhas as never)}) as x(url text, no_ar int, ms_soma bigint, ms_n int)
+    on conflict (url, dia) do update set
+      checagens = site_dias.checagens + 1,
+      no_ar = site_dias.no_ar + excluded.no_ar,
+      ms_soma = site_dias.ms_soma + excluded.ms_soma,
+      ms_n = site_dias.ms_n + excluded.ms_n`;
+  await s`delete from site_dias where dia < (now() at time zone 'America/Sao_Paulo')::date - 90`;
+}
+
+/** "https://site.com/" e "https://site.com" são o mesmo endereço. */
+export const semBarra = (url: string) => url.replace(/\/+$/, "");
+
+export type DiaSite = { dia: string; pct: number | null };
+export type HistoricoSite = {
+  /** Os últimos 30 dias, do mais antigo para hoje (pct null = sem conferência). */
+  dias: DiaSite[];
+  /** No ar nos últimos 30 dias, em %. */
+  pct: number | null;
+  /** Tempo médio de resposta nos últimos 30 dias. */
+  ms: number | null;
+};
+
+/** Os últimos 30 dias de cada site. */
+export async function historicoSites(): Promise<Map<string, HistoricoSite>> {
+  const s = sql();
+  const linhas = await s<{ url: string; dia: string; checagens: number; no_ar: number; ms_soma: string; ms_n: number }[]>`
+    select url, to_char(dia, 'YYYY-MM-DD') as dia, checagens, no_ar, ms_soma::text, ms_n
+    from site_dias
+    where dia > (now() at time zone 'America/Sao_Paulo')::date - 30
+    order by dia`;
+  const hoje = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const [a, m, d] = hoje.split("-").map(Number);
+  const trinta = Array.from({ length: 30 }, (_, i) => new Date(Date.UTC(a, m - 1, d - 29 + i)).toISOString().slice(0, 10));
+  const porUrl = new Map<string, (typeof linhas)[number][]>();
+  // Com ou sem a barra no fim é o mesmo site.
+  for (const l of linhas) {
+    const k = semBarra(l.url);
+    porUrl.set(k, [...(porUrl.get(k) ?? []), l]);
+  }
+  const saida = new Map<string, HistoricoSite>();
+  for (const [url, ls] of porUrl) {
+    const doDia = new Map<string, { checagens: number; no_ar: number }>();
+    for (const l of ls) {
+      const x = doDia.get(l.dia) ?? { checagens: 0, no_ar: 0 };
+      doDia.set(l.dia, { checagens: x.checagens + l.checagens, no_ar: x.no_ar + l.no_ar });
+    }
+    const checagens = ls.reduce((t, l) => t + l.checagens, 0);
+    const noAr = ls.reduce((t, l) => t + l.no_ar, 0);
+    const msN = ls.reduce((t, l) => t + l.ms_n, 0);
+    const msSoma = ls.reduce((t, l) => t + Number(l.ms_soma), 0);
+    saida.set(url, {
+      dias: trinta.map((dia) => {
+        const l = doDia.get(dia);
+        return { dia, pct: l && l.checagens ? (100 * l.no_ar) / l.checagens : null };
+      }),
+      pct: checagens ? (100 * noAr) / checagens : null,
+      ms: msN ? Math.round(msSoma / msN) : null,
+    });
+  }
+  return saida;
 }
 
 export async function ultimaLeitura() {

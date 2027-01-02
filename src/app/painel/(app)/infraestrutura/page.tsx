@@ -8,7 +8,7 @@ import { ListaSites, type LinhaSite } from "@/components/painel/sites";
 import { botaoSecundario, Cartao, Estado, quando, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos, listarVinculos } from "@/painel/dados";
 import { lerTudo, type Leitura, type Recurso } from "@/painel/servicos";
-import { ultimaLeitura } from "@/painel/vps";
+import { historicoSites, semBarra, ultimaLeitura } from "@/painel/vps";
 
 export const dynamic = "force-dynamic";
 
@@ -21,12 +21,25 @@ const descricao = {
 } as const;
 
 export default async function Infraestrutura() {
-  const [tudo, vinculos, projetos, vps] = await Promise.all([lerTudo(), listarVinculos(), listarProjetos({ incluirArquivados: true }), ultimaLeitura()]);
+  const [tudo, vinculos, projetos, vps, historico] = await Promise.all([
+    lerTudo(),
+    listarVinculos(),
+    listarProjetos({ incluirArquivados: true }),
+    ultimaLeitura(),
+    historicoSites(),
+  ]);
   // Os mesmos sites que o medidor da VPS confere (sitesParaMedir).
   const medidos = vps?.dados.sites;
   const sites: LinhaSite[] = projetos
     .filter((p) => p.site_url?.startsWith("https://") && p.tipo !== "trabalho" && p.situacao !== "arquivado")
-    .map((p) => ({ url: p.site_url!, nome: p.nome, logo: p.logo, slug: p.slug, site: medidos?.find((m) => m.url === p.site_url) }));
+    .map((p) => ({
+      url: p.site_url!,
+      nome: p.nome,
+      logo: p.logo,
+      slug: p.slug,
+      site: medidos?.find((m) => semBarra(m.url) === semBarra(p.site_url!)),
+      historico: historico.get(semBarra(p.site_url!)),
+    }));
   const lista: ProjetoCurto[] = projetos.map((p) => ({ slug: p.slug, nome: p.nome, logo: p.logo }));
   const porRepo = new Map(
     vinculos.filter((v) => v.provedor === "github").map((v) => [v.recurso_id.toLowerCase(), v]),
@@ -77,7 +90,7 @@ export default async function Infraestrutura() {
             <Globe className="size-4 text-suave" aria-hidden />
           </span>
           <h2 className="font-display text-lg font-semibold">Sites dos projetos</h2>
-          <span className="text-sm text-apagado">se cada site está no ar, conferido pela VPS a cada 5 minutos</span>
+          <span className="text-sm text-apagado">se cada site está no ar, conferido pela VPS a cada 5 minutos, e como foram os últimos 30 dias</span>
         </div>
         {!sites.length ? (
           <Vazio>Nenhum projeto com site ainda.</Vazio>
