@@ -8,7 +8,9 @@ import { COOKIE_RECOLHIDOS } from "@/components/painel/recolhidos";
 import { cookies } from "next/headers";
 import { Cartao, Subtitulo, Titulo, Vazio } from "@/components/painel/ui";
 import { listarProjetos } from "@/painel/dados";
-import { faturamento, type LinhaProjeto } from "@/painel/dinheiro";
+import { faturamento, mesAMes, proximosVencimentos, type LinhaProjeto } from "@/painel/dinheiro";
+import { GraficoMeses } from "@/components/painel/grafico-meses";
+import { ListaVencimentos } from "@/components/painel/vencimentos";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +93,15 @@ function LinhaDoProjeto({ l, maximo }: { l: LinhaProjeto; maximo: number }) {
 
 export default async function Faturamento({ searchParams }: { searchParams: Promise<{ ver?: string }> }) {
   const { ver } = await searchParams;
-  const [{ totais, porProjeto, gastos, recebimentos }, projetos, biscoitos] = await Promise.all([faturamento(), listarProjetos(), cookies()]);
+  const [{ totais, porProjeto, gastos, recebimentos }, projetos, biscoitos, meses, vencimentos] = await Promise.all([
+    faturamento(),
+    listarProjetos(),
+    cookies(),
+    mesAMes(12),
+    proximosVencimentos(30),
+  ]);
+  const vaiEntrar = vencimentos.filter((v) => v.tipo === "receber").reduce((t, v) => t + v.valor_centavos, 0);
+  const vaiSair = vencimentos.filter((v) => v.tipo === "pagar").reduce((t, v) => t + v.valor_centavos, 0);
   const recolhidos = new Set((biscoitos.get(COOKIE_RECOLHIDOS)?.value ?? "").split("."));
   // Projeto do trabalho roda na estrutura da empresa: não entra aqui.
   const opcoes = projetos.filter((p) => p.tipo !== "trabalho").map((p) => ({ slug: p.slug, nome: p.nome }));
@@ -172,6 +182,42 @@ export default async function Faturamento({ searchParams }: { searchParams: Prom
         </div>
       ) : (
         <>
+          <div className="mt-10 grid grid-cols-[minmax(0,1fr)] items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+            <Secao id="fat-meses" titulo="Mês a mês" fechado={recolhidos.has("fat-meses")}>
+              <Cartao>
+                <GraficoMeses meses={meses} />
+              </Cartao>
+            </Secao>
+            <Secao
+              id="fat-vencimentos"
+              titulo="Próximos 30 dias"
+              quantos={vencimentos.length}
+              fechado={recolhidos.has("fat-vencimentos")}
+              acao={
+                vencimentos.length > 0 && (
+                  <span className="hidden text-[11px] text-suave sm:inline">
+                    {vaiEntrar > 0 && <span className="text-emerald-300">{reais(vaiEntrar)} entram</span>}
+                    {vaiEntrar > 0 && vaiSair > 0 && " · "}
+                    {vaiSair > 0 && <span>{reais(vaiSair)} saem</span>}
+                  </span>
+                )
+              }
+            >
+              <Cartao className="p-3! sm:p-4!">
+                {(vaiEntrar > 0 || vaiSair > 0) && (
+                  <p className="mb-2 px-1 text-[11px] text-suave sm:hidden">
+                    {vaiEntrar > 0 && <span className="text-emerald-300">{reais(vaiEntrar)} entram</span>}
+                    {vaiEntrar > 0 && vaiSair > 0 && " · "}
+                    {vaiSair > 0 && <span>{reais(vaiSair)} saem</span>}
+                  </p>
+                )}
+                <div className="pn-rolar-venc max-h-[26rem] overflow-y-auto overscroll-contain">
+                  <ListaVencimentos itens={vencimentos} />
+                </div>
+              </Cartao>
+            </Secao>
+          </div>
+
           <div className="mt-10">
             <Secao
               id="fat-projetos"

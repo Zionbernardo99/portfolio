@@ -953,3 +953,24 @@ mark { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   [data-achado] { animation: none; box-shadow: 0 0 0 2px rgb(167 139 250 / 0.55); }
 }
+
+/* ── Faturamento: mês a mês ──────────────────────────────────────────── */
+.pn-mes-fundo { background: rgb(255 255 255 / 0); transition: background-color 150ms ease-out; }
+.pn-mes[data-marcado] .pn-mes-fundo { background: rgb(255 255 255 / 0.045); }
+.pn-barra-mes { opacity: 0.78; transition: opacity 150ms ease-out; }
+.pn-mes[data-marcado] .pn-barra-mes { opacity: 1; }
+.pn-barra-cima { transform-origin: bottom; }
+.pn-barra-baixo { transform-origin: top; }
+@keyframes pn-crescer { from { scale: 1 0; } }
+.pn-barra-mes { animation: pn-crescer 450ms var(--pn-saida) both; animation-delay: calc(var(--i, 0) * 25ms); }
+.pn-mes .pn-barra-mes { animation-delay: calc(var(--i, 0) * 25ms); }
+.pn-meses:focus-visible { box-shadow: 0 0 0 2px rgb(167 139 250 / 0.5); border-radius: 0.75rem; }
+@media (prefers-reduced-motion: reduce) {
+  .pn-barra-mes { animation: none; }
+}
+
+/* ── Faturamento: próximos vencimentos ───────────────────────────────── */
+.pn-venc { transition: background-color 150ms ease-out; }
+:root[data-mouse] .pn-venc:hover { background: rgb(255 255 255 / 0.04); }
+.pn-venc:focus-visible { outline: 2px solid rgb(167 139 250 / 0.5); outline-offset: -2px; }
+.pn-rolar-venc { scrollbar-width: thin; }

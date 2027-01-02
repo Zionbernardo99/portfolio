@@ -521,3 +521,130 @@ export async function faturamentoDoProjeto(projeto: string) {
     totais: { recebido, a_receber, taxas, gasto_total, gasto_mensal, saldo: recebido - gasto_total - taxas },
   };
 }
+
+// ─── Mês a mês ─────────────────────────────────────────────────────────────
+
+export type Mes = {
+  /** Primeiro dia do mês, AAAA-MM-01. */
+  mes: string;
+  entrou: number;
+  /** Gastos cobrados no mês mais as taxas do que entrou. */
+  saiu: number;
+  taxas: number;
+};
+
+/**
+ * Quanto entrou e quanto saiu em cada mês, do mais antigo para o atual.
+ * Entrou: cada parcela no dia em que caiu; o que foi marcado como pago de
+ * uma vez entra no dia marcado. Saiu: cada cobrança do gasto (mensal todo
+ * mês no dia do início, anual todo ano) até hoje, mais a taxa proporcional.
+ */
+export async function mesAMes(meses = 12): Promise<Mes[]> {
+  const s = sql();
+  const hoje = hojeSql(s);
+  const linhas = await s<{ mes: string; entrou: number; gastos: number; taxas: number }[]>`
+    with entradas as (
+      select x.pago_em as dia, x.valor_centavos as valor, r.id as rid
+      from recebimento_partes x join recebimentos r on r.id = x.recebimento_id
+      where x.pago_em is not null
+      union all
+      -- Marcado como pago de uma vez: entra o que as parcelas ainda não cobriam.
+      select r.pago_em, r.valor_centavos - coalesce((select sum(x.valor_centavos) from recebimento_partes x
+        where x.recebimento_id = r.id and x.pago_em is not null), 0), r.id
+      from recebimentos r where r.pago_em is not null
+    ),
+    e as (
+      select date_trunc('month', en.dia)::date as mes, sum(en.valor)::bigint as entrou,
+        sum(case when r.taxa_pct is not null then en.valor * r.taxa_pct / 100
+          else r.taxa_centavos * en.valor::numeric / nullif(r.valor_centavos, 0) end)::bigint as taxas
+      from entradas en join recebimentos r on r.id = en.rid
+      where en.valor > 0
+      group by 1
+    ),
+    g as (
+      select g.*, least(coalesce(g.fim, ${hoje}), ${hoje}) as ate from gastos g
+    ),
+    cobrancas as (
+      select (case g.frequencia when 'anual' then g.inicio + make_interval(years => k) else g.inicio + make_interval(months => k) end)::date as dia,
+        g.valor_centavos as valor
+      from g cross join lateral generate_series(0, (case
+        when g.inicio > g.ate then 0
+        when g.frequencia = 'unico' then 1
+        when g.frequencia = 'mensal' then extract(year from age(g.ate, g.inicio)) * 12 + extract(month from age(g.ate, g.inicio)) + 1
+        else extract(year from age(g.ate, g.inicio)) + 1 end)::int - 1) k
+    ),
+    c as (select date_trunc('month', dia)::date as mes, sum(valor)::bigint as gastos from cobrancas group by 1),
+    meses as (
+      select generate_series(date_trunc('month', ${hoje}) - make_interval(months => ${meses - 1}), date_trunc('month', ${hoje}), interval '1 month')::date as mes
+    )
+    select to_char(m.mes, 'YYYY-MM-DD') as mes, coalesce(e.entrou, 0)::int as entrou, coalesce(c.gastos, 0)::int as gastos, coalesce(e.taxas, 0)::int as taxas
+    from meses m left join e on e.mes = m.mes left join c on c.mes = m.mes
+    order by m.mes`;
+  return linhas.map((l) => ({ mes: l.mes, entrou: l.entrou, taxas: l.taxas, saiu: l.gastos + l.taxas }));
+}
+
+// ─── Próximos vencimentos ──────────────────────────────────────────────────
+
+export type Vencimento = DoProjeto & {
+  tipo: "receber" | "pagar";
+  /** Texto do que é (descrição do gasto ou do pagamento). */
+  descricao: string;
+  /** Quem paga (só no que vai receber). */
+  pagador: string;
+  dia: string;
+  valor_centavos: number;
+  /** Já passou do dia e ainda não entrou. */
+  atrasado: boolean;
+  /** Número do gasto ou do recebimento. */
+  numero: number;
+  frequencia: Frequencia | null;
+  /** Parcela 2 de 5 etc. */
+  parcela: string | null;
+};
+
+/**
+ * O que vence nos próximos dias: parcelas e pagamentos que vão entrar (e os
+ * atrasados), e a próxima cobrança de cada gasto que se repete.
+ */
+export async function proximosVencimentos(dias = 30): Promise<Vencimento[]> {
+  const s = sql();
+  const hoje = hojeSql(s);
+  const [receber, pagar] = await Promise.all([
+    s<Vencimento[]>`
+      select 'receber' as tipo, r.numero::int as numero, r.projeto_id, ${doProjeto(s)}, r.descricao, r.pagador,
+        to_char(x.vencimento, 'YYYY-MM-DD') as dia, x.valor_centavos::int as valor_centavos, x.vencimento < ${hoje} as atrasado,
+        null as frequencia,
+        (select count(*) from recebimento_partes y where y.recebimento_id = r.id and coalesce(y.vencimento, y.pago_em) <= x.vencimento)
+          || ' de ' || (select count(*) from recebimento_partes y where y.recebimento_id = r.id) as parcela
+      from recebimento_partes x
+      join recebimentos r on r.id = x.recebimento_id
+      left join projetos p on p.id = r.projeto_id
+      where x.pago_em is null and r.pago_em is null and x.vencimento <= ${hoje} + ${dias}::int
+      union all
+      select 'receber', r.numero::int, r.projeto_id, ${doProjeto(s)}, r.descricao, r.pagador,
+        to_char(r.vencimento, 'YYYY-MM-DD'),
+        (r.valor_centavos - coalesce((select sum(y.valor_centavos) from recebimento_partes y where y.recebimento_id = r.id), 0))::int,
+        r.vencimento < ${hoje}, null, null
+      from recebimentos r left join projetos p on p.id = r.projeto_id
+      where r.pago_em is null and r.vencimento is not null and r.vencimento <= ${hoje} + ${dias}::int
+        and r.valor_centavos > coalesce((select sum(y.valor_centavos) from recebimento_partes y where y.recebimento_id = r.id), 0)`,
+    s<Vencimento[]>`
+      select 'pagar' as tipo, g.numero::int as numero, g.projeto_id, ${doProjeto(s)}, g.descricao, '' as pagador,
+        to_char(n.dia, 'YYYY-MM-DD') as dia, g.valor_centavos::int as valor_centavos, false as atrasado,
+        g.frequencia, null as parcela
+      from gastos g
+      left join projetos p on p.id = g.projeto_id
+      cross join lateral (
+        select min(d)::date as dia from generate_series(0, 400) k,
+          lateral (select case g.frequencia when 'anual' then g.inicio + make_interval(years => k)
+            else g.inicio + make_interval(months => k) end as d) dd
+        where d >= ${hoje}
+      ) n
+      where g.frequencia <> 'unico' and n.dia <= ${hoje} + ${dias}::int and (g.fim is null or n.dia <= g.fim)`,
+  ]);
+  // Recebimento cujo vencimento fica dentro de um que já tem parcela: a linha
+  // com o resto só aparece quando tem valor e não duplica parcela.
+  return [...receber.filter((v) => v.valor_centavos > 0), ...pagar].sort(
+    (a, b) => (a.atrasado === b.atrasado ? a.dia.localeCompare(b.dia) : a.atrasado ? -1 : 1) || b.valor_centavos - a.valor_centavos,
+  );
+}
