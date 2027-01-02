@@ -982,3 +982,8 @@ mark { color: inherit; }
 .pn-dia[data-tom="erro"] { background: rgb(251 113 133 / 0.9); }
 :root[data-mouse] .pn-dia:hover { scale: 1 1.25; }
 @media (prefers-reduced-motion: reduce) { :root[data-mouse] .pn-dia:hover { scale: none; } }
+
+/* ── Tempo: cronômetro ligado ────────────────────────────────────────── */
+@keyframes pn-pulso-vivo { 50% { opacity: 0.35; } }
+.pn-ponto-vivo { animation: pn-pulso-vivo 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pn-ponto-vivo { animation: none; } }

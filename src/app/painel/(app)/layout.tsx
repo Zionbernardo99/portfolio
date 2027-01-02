@@ -1,4 +1,7 @@
-import { CalendarRange, FolderKanban, HardDrive, LayoutDashboard, Lightbulb, ListTodo, LogOut, Server, Wallet } from "lucide-react";
+import { CalendarRange, FolderKanban, HardDrive, LayoutDashboard, Lightbulb, ListTodo, LogOut, Server, Timer, Wallet } from "lucide-react";
+import Link from "next/link";
+import { Relogio } from "@/components/painel/relogio";
+import { cronometroRodando } from "@/painel/tempo";
 import { LogoProjeto, LogoServico } from "@/components/painel/logo";
 import { Busca } from "@/components/painel/busca";
 import { Navegacao, type ItemMenu } from "@/components/painel/navegacao";
@@ -17,7 +20,7 @@ function Claude() {
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const sessao = await exigirDono();
-  const [n, projetos] = await Promise.all([numerosGerais(), logosProjetos()]);
+  const [n, projetos, rodando] = await Promise.all([numerosGerais(), logosProjetos(), cronometroRodando()]);
   // Logo de cada projeto para a busca rápida (a busca roda no navegador).
   const logos = Object.fromEntries(projetos.map((p) => [p.slug, <LogoProjeto key={p.slug} logo={p.logo} nome={p.nome} tamanho={24} />]));
   const itens: ItemMenu[] = [
@@ -25,6 +28,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     { href: "/painel/projetos", texto: "Projetos", icone: <FolderKanban className="size-4" /> },
     { href: "/painel/pendencias", texto: "Pendências", icone: <ListTodo className="size-4" />, numero: n.abertas },
     { href: "/painel/faturamento", texto: "Faturamento", icone: <Wallet className="size-4" />, numero: n.a_receber_atrasados },
+    { href: "/painel/tempo", texto: "Tempo", icone: <Timer className="size-4" /> },
     { href: "/painel/ideias", texto: "Ideias", icone: <Lightbulb className="size-4" />, numero: n.ideias_novas },
     { href: "/painel/resumos", texto: "Resumo semanal", icone: <CalendarRange className="size-4" /> },
     { href: "/painel/repositorios", texto: "Repositórios", icone: <LogoServico provedor="github" tamanho={20} /> },
@@ -33,6 +37,18 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     { href: "/painel/conector", texto: "Claude", icone: <Claude /> },
   ];
   const rodape = (
+    <>
+    {rodando && (
+      <Link
+        href={`/painel/projetos/${rodando.projeto_slug}#tempo`}
+        className="pn-apertar mb-2 flex items-center gap-2.5 rounded-xl border border-emerald-400/25 bg-emerald-400/[0.06] px-3 py-2 text-sm"
+        title="Cronômetro ligado"
+      >
+        <span className="pn-ponto-vivo size-2 shrink-0 rounded-full bg-emerald-400" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-suave">{rodando.projeto_nome}</span>
+        <Relogio inicio={String(rodando.inicio)} className="text-texto" />
+      </Link>
+    )}
     <div className="flex items-center gap-3 rounded-xl border border-borda p-2.5">
       {sessao.avatar && (
         // eslint-disable-next-line @next/next/no-img-element
@@ -45,6 +61,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
         </button>
       </form>
     </div>
+    </>
   );
   return (
     <div className="lg:flex">

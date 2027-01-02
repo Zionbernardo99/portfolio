@@ -25,6 +25,9 @@ import {
 import { detalheProjeto, rotulos, SITUACOES, TIPOS } from "@/painel/dados";
 import { faturamentoDoProjeto } from "@/painel/dinheiro";
 import { hospedagemDoSite } from "@/painel/hospedagem";
+import { cronometroRodando, horasDoProjeto, listarConversas, tempoPorProjeto } from "@/painel/tempo";
+import { AnotarHoras, Cronometro, duracao, ListaConversas, ListaHoras, NumeroTempo } from "@/components/painel/tempo";
+import { Bot, Clock, MessageSquare } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -41,10 +44,16 @@ export default async function PaginaProjeto({
   if (!d) notFound();
   const { projeto: p, tarefas, vinculos, ideias } = d;
   // Projeto do trabalho não entra no faturamento: o dinheiro dele é da empresa.
-  const [hospedagem, conta] = await Promise.all([
+  const [hospedagem, conta, tempos, rodando, horas, conversas] = await Promise.all([
     p.site_url ? hospedagemDoSite(p.site_url) : null,
     p.tipo === "trabalho" ? null : faturamentoDoProjeto(p.slug),
+    tempoPorProjeto(),
+    cronometroRodando(),
+    horasDoProjeto(p.slug, 8),
+    listarConversas({ projeto: p.slug, limite: 5 }),
   ]);
+  const t = tempos.find((x) => x.slug === p.slug);
+  const projetoTempo = { slug: p.slug, nome: p.nome };
   const abertas = tarefas.filter((t) => t.situacao === "a_fazer" || t.situacao === "fazendo");
   const feitas = tarefas.filter((t) => t.situacao === "feita");
   const canceladas = tarefas.filter((t) => t.situacao === "cancelada");
@@ -274,6 +283,44 @@ export default async function PaginaProjeto({
         </div>
 
         <div className="space-y-6">
+          <Recolhivel
+            id="tempo"
+            titulo="Tempo"
+            extra={t && t.meu + t.claude > 0 ? `· ${duracao(t.meu + t.claude)}` : undefined}
+            acao={<AnotarHoras projeto={projetoTempo} />}
+          >
+            <Cronometro rodando={rodando} projeto={projetoTempo} />
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <NumeroTempo icone={<Clock className="size-3.5" />} titulo="Suas horas" valor={duracao(t?.meu ?? 0)} mes={`${duracao(t?.meu_mes ?? 0)} este mês`} />
+              <NumeroTempo icone={<Bot className="size-3.5" />} titulo="Claude" valor={duracao(t?.claude ?? 0)} mes={`${duracao(t?.claude_mes ?? 0)} este mês`} />
+              <div className="col-span-2">
+                <NumeroTempo
+                  icone={<MessageSquare className="size-3.5" />}
+                  titulo="Mensagens para o Claude"
+                  valor={(t?.mensagens ?? 0).toLocaleString("pt-BR")}
+                  mes={`${(t?.mensagens_mes ?? 0).toLocaleString("pt-BR")} este mês, em ${t?.conversas ?? 0} ${t?.conversas === 1 ? "conversa" : "conversas"}`}
+                />
+              </div>
+            </div>
+            {horas.length > 0 && (
+              <details className="pn-sanfona mt-4">
+                <summary className="cursor-pointer text-sm text-suave hover:text-texto">Suas últimas horas</summary>
+                <div className="mt-2">
+                  <ListaHoras horas={horas} />
+                </div>
+              </details>
+            )}
+            {conversas.length > 0 && (
+              <details className="pn-sanfona mt-2">
+                <summary className="cursor-pointer text-sm text-suave hover:text-texto">Últimas conversas com o Claude</summary>
+                <ListaConversas conversas={conversas} projetos={[projetoTempo]} mostrarProjeto={false} />
+              </details>
+            )}
+            <Link href="/painel/tempo" className="mt-3 inline-block text-xs text-suave hover:text-texto">
+              Ver o tempo de todos os projetos
+            </Link>
+          </Recolhivel>
+
           <Recolhivel titulo="Onde está">
             <OndeEsta slug={p.slug} tipo={p.tipo} siteUrl={p.site_url} hospedagem={hospedagem} vinculos={vinculos} />
           </Recolhivel>

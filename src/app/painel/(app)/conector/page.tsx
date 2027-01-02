@@ -5,11 +5,12 @@ import { botaoPequeno, Cartao, quando, Subtitulo, Titulo, Vazio } from "@/compon
 import { config } from "@/painel/config";
 import { FERRAMENTAS, INSTRUCOES } from "@/painel/mcp";
 import { listarConexoes } from "@/painel/oauth";
+import { chaveContador, ultimaBatida } from "@/painel/tempo";
 
 export const dynamic = "force-dynamic";
 
 export default async function Conector() {
-  const conexoes = await listarConexoes();
+  const [conexoes, batida] = await Promise.all([listarConexoes(), ultimaBatida()]);
   const url = `${config.url}/api/mcp`;
   return (
     <>
@@ -40,6 +41,35 @@ export default async function Conector() {
             <p className="mt-4 text-xs text-apagado">
               No Claude Code pelo terminal: <code className="font-mono">claude mcp add --transport http painel-zion {url}</code>
             </p>
+          </Cartao>
+
+          <Cartao id="contador">
+            <Subtitulo
+              acao={
+                batida ? (
+                  <span className="text-xs text-emerald-300">ligado · última mensagem {quando(batida)}</span>
+                ) : (
+                  <span className="text-xs text-apagado">ainda não ligado</span>
+                )
+              }
+            >
+              Contador de mensagens
+            </Subtitulo>
+            <p className="text-sm text-suave">
+              Conta quantas mensagens você manda para o Claude e quanto tempo ele trabalha em cada projeto. Vai só a contagem e os repositórios abertos na
+              conversa, nunca o texto.{" "}
+              <a href="/claude/contador.py" target="_blank" className="text-violet-300 underline-offset-4 hover:underline">
+                Ver o código
+              </a>
+              . Os números aparecem em <a href="/painel/tempo" className="text-texto underline-offset-4 hover:underline">Tempo</a>.
+            </p>
+            <details className="pn-sanfona mt-3 text-sm">
+              <summary className="cursor-pointer text-suave hover:text-texto">Chave do contador (não mande para ninguém)</summary>
+              <p className="mt-2 text-suave">
+                Quando o Claude abrir a janela segura pedindo a chave de <span className="text-texto">zionbernardo.tech</span>, cole esta:
+              </p>
+              <code className="mt-1 block select-all break-all rounded-lg bg-white/[0.05] px-3 py-2 font-mono text-xs text-texto">{chaveContador()}</code>
+            </details>
           </Cartao>
 
           <Cartao>

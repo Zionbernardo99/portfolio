@@ -10,6 +10,7 @@ import * as dinheiro from "@/painel/dinheiro";
 import * as avisos from "@/painel/avisos";
 import * as vps from "@/painel/vps";
 import { controlarRecurso, type AcaoApp } from "@/painel/coolify";
+import * as tempo from "@/painel/tempo";
 
 export type Estado = { erro?: string; ok?: string } | null;
 
@@ -407,6 +408,47 @@ export async function desconectar(f: FormData) {
 export async function verAvisos() {
   await exigirDono();
   await avisos.marcarAvisosVistos();
+  revalidatePath("/painel", "layout");
+}
+
+// ─── Tempo ─────────────────────────────────────────────────────────────────
+
+export async function iniciarCronometro(f: FormData) {
+  await exigirDono();
+  const projeto = txt(f, "projeto");
+  if (!projeto) return;
+  await tempo.iniciarCronometro(projeto);
+  revalidatePath("/painel", "layout");
+}
+
+export async function pararCronometro() {
+  await exigirDono();
+  await tempo.pararCronometro();
+  revalidatePath("/painel", "layout");
+}
+
+export async function anotarHoras(_: Estado, f: FormData): Promise<Estado> {
+  await exigirDono();
+  try {
+    const projeto = txt(f, "projeto");
+    if (!projeto) return { erro: "Escolha o projeto." };
+    await tempo.anotarHoras(projeto, { dia: txt(f, "dia") ?? "", duracao: txt(f, "duracao") ?? "", nota: txt(f, "nota") });
+    revalidatePath("/painel", "layout");
+    return { ok: "Horas anotadas." };
+  } catch (e) {
+    return { erro: mensagem(e) };
+  }
+}
+
+export async function excluirHora(f: FormData) {
+  await exigirDono();
+  await tempo.excluirHora(txt(f, "_hora") ?? "");
+  revalidatePath("/painel", "layout");
+}
+
+export async function ligarConversa(f: FormData) {
+  await exigirDono();
+  await tempo.ligarConversa(txt(f, "_sessao") ?? "", txt(f, "projeto") || null);
   revalidatePath("/painel", "layout");
 }
 

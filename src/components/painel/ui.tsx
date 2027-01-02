@@ -15,8 +15,12 @@ export function Titulo({ children, sub, acao }: { children: ReactNode; sub?: Rea
   );
 }
 
-export function Cartao({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl border border-borda bg-superficie/80 p-5 ${className}`}>{children}</div>;
+export function Cartao({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
+  return (
+    <div id={id} className={`scroll-mt-20 rounded-2xl border border-borda bg-superficie/80 p-5 ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 export function Subtitulo({ children, acao }: { children: ReactNode; acao?: ReactNode }) {
